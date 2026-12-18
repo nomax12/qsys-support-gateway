@@ -59,6 +59,7 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
 - [ ] **G0.5 Read-only and kill switches**
   - A global read-only switch, one per site, and a way to disable one site, one client or the whole gateway within minutes (the incident plan).
 - [ ] **G0.6 Edge link (decide, then build)**
+  - **Proposed decision:** [`docs/adr/0001-edge-link.md`](docs/adr/0001-edge-link.md). The edge box is primary, the connector plugin is a fallback, and both use one edge protocol.
   - Write `docs/adr/0001-edge-link.md` comparing:
     - **A. QM edge mode:** a QM instance on site (for example the NETGEAR GB406 from QM Phase 4) dials out to the gateway over WebSocket.
     - **B. QP connector plugin:** a Q-SYS plugin on the Core opens the WebSocket itself, for sites with no on-site host.
