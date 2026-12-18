@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+import { loadConfig, ConfigError } from "./config.js";
+import { CredentialStore } from "./security/credentials.js";
+import { createGatewayServer, GATEWAY_NAME } from "./server.js";
+import { GATEWAY_VERSION } from "./version.js";
+
+function fail(message: string): never {
+  console.error(`[${GATEWAY_NAME}] not starting: ${message}`);
+  process.exit(1);
+}
+
+function main(): void {
+  let config;
+  let store;
+  try {
+    config = loadConfig(process.env);
+    store = CredentialStore.fromFile(config.credentialsPath);
+  } catch (err) {
+    fail(err instanceof ConfigError || err instanceof Error ? err.message : String(err));
+  }
+
+  let server;
+  try {
+    server = createGatewayServer({
+      store,
+      allowedHosts: config.allowedHosts,
+      allowedOrigins: config.allowedOrigins,
+      tls: config.tls && {
+        cert: readFileSync(config.tls.certPath),
+        key: readFileSync(config.tls.keyPath),
+        ca: config.tls.clientCaPath ? readFileSync(config.tls.clientCaPath) : undefined,
+      },
+      onAuthEvent: (event) => {
+        if (!event.ok) console.error(`[${GATEWAY_NAME}] sign-in refused: ${JSON.stringify(event)}`);
+      },
+    });
+  } catch (err) {
+    fail((err as Error).message);
+  }
+
+  server.listen(config.port, config.host, () => {
+    const scheme = config.tls ? "https" : "http";
+    console.error(`[${GATEWAY_NAME}] v${GATEWAY_VERSION} listening on ${scheme}://${config.host}:${config.port}/mcp`);
+  });
+
+  const stop = () => server.close(() => process.exit(0));
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+}
+
+main();

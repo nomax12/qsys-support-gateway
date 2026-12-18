@@ -7,11 +7,20 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
+    "start": "node dist/main.js",
+    "new-credential": "node dist/cli/newCredential.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
-  "keywords": ["mcp", "q-sys", "support", "helpdesk", "gateway", "agent"],
+  "keywords": [
+    "mcp",
+    "q-sys",
+    "support",
+    "helpdesk",
+    "gateway",
+    "agent"
+  ],
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
@@ -20,5 +29,12 @@
     "@types/node": "^22.10.0",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^3.25.76"
+  },
+  "bin": {
+    "qsys-support-gateway": "dist/main.js"
   }
 }

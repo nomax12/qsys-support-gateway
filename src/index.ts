@@ -1,51 +1,6 @@
-/**
- * Shared contract types for the support gateway.
- *
- * These mirror the permission model in docs/SUPPORT_ROADMAP.md. The gateway
- * itself is built in ROADMAP.md phase G0; nothing here talks to a Core yet.
- */
-
-/** Permission tiers. The gateway assigns them; a prompt can never raise one. */
-export enum ActionTier {
-  /** Status, inventory, component and control reads. No approval. */
-  Read = 1,
-  /** Named controls on the site's allowlist, within set value ranges. */
-  AllowlistedWrite = 2,
-  /** Any other write, trigger or interface change. A person approves every time. */
-  Restricted = 3,
-}
-
-/** A gateway action as declared in the action catalog (ROADMAP G0.3). */
-export interface ActionDeclaration {
-  name: string;
-  tier: ActionTier;
-  description: string;
-}
-
-/**
- * Tier for an action name. Anything not declared in the catalog is treated as
- * Tier 3, so a new or misspelled action can never run without approval.
- */
-export function tierFor(
-  action: string,
-  catalog: ReadonlyMap<string, ActionDeclaration>,
-): ActionTier {
-  return catalog.get(action)?.tier ?? ActionTier.Restricted;
-}
-
-/** One audit entry per gateway call (ROADMAP G0.4). */
-export interface GatewayAuditEntry {
-  timestamp: string;
-  caller: string;
-  ticketId?: string;
-  organizationId: string;
-  coreId: string;
-  action: string;
-  tier: ActionTier;
-  control?: string;
-  oldValue?: unknown;
-  newValue?: unknown;
-  approvedBy?: string;
-  result: "ok" | "rejected" | "pending" | "error";
-  detail?: string;
-}
+export * from "./contract.js";
+export { CredentialStore, type Caller, type EdgeCredential, type AuthResult, type AuthFailure } from "./security/credentials.js";
+export { checkHostAndOrigin } from "./security/hostCheck.js";
+export { loadConfig, ConfigError, type GatewayConfig } from "./config.js";
+export { createGatewayServer, type GatewayServerOptions, type AuthEvent } from "./server.js";
+export { GATEWAY_VERSION } from "./version.js";

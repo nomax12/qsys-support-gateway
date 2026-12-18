@@ -42,10 +42,11 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
 
 ## Phase G0 — Foundation
 
-- [ ] **G0.1 MCP endpoint with mandatory sign-in**
+- [x] **G0.1 MCP endpoint with mandatory sign-in**
   - Streamable HTTP MCP server. Every call needs a per-caller bearer token, compared in constant time. Validate `Host` and `Origin` against an allowlist.
   - The server refuses to start without a token store. No anonymous mode once any client Core is attached.
   - Share the implementation with QM 5.2 / QM 5.3 and AN N0.3 rather than writing it three times.
+  - **Done:** `src/security/` (credentials, host/origin check), `src/server.ts` (`/mcp`, `/edge/hello`, `/health`), `src/config.ts`. Edge credentials follow ADR 0001: plugin token or box client certificate, each bound to one site. QM 5.2 and AN N0.3 can reuse `src/security/` once it is published as a package.
 - [ ] **G0.2 Tenant map**
   - `tenants.json` (later the CRM or directory): organization ID → Core ID(s) → edge link. Admin-only.
   - The gateway resolves the Core from the ticket's organization on the server. An agent-supplied Core name that does not match is rejected and audited.
