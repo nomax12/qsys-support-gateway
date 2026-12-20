@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import type { GatewayAuditEntry } from "../contract.js";
 import type { AuthEvent } from "../server.js";
@@ -37,6 +37,7 @@ export class AuditLog {
     this.maxBytes = options.maxBytes ?? 10 * 1024 * 1024;
     this.keep = Math.max(1, options.keep ?? 5);
     mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 });
+    this.terminatePartialLine();
   }
 
   append(record: AuditRecord): void {
@@ -51,11 +52,35 @@ export class AuditLog {
     for (let i = 0; i <= this.keep && records.length < limit; i++) {
       const file = i === 0 ? this.path : `${this.path}.${i}`;
       if (!existsSync(file)) break;
-      const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
-      const parsed = lines.map((l) => JSON.parse(l) as AuditRecord);
+      const parsed: AuditRecord[] = [];
+      for (const line of readFileSync(file, "utf8").split("\n")) {
+        if (!line) continue;
+        try {
+          parsed.push(JSON.parse(line) as AuditRecord);
+        } catch {
+          // A line cut short by a crash; skip it rather than fail to read the log.
+        }
+      }
       records.unshift(...parsed.slice(-(limit - records.length)));
     }
     return records;
+  }
+
+  /**
+   * After a crash mid-write the file can end without a newline. Close that line off so the next
+   * record starts on its own line instead of being joined to the fragment and lost with it.
+   */
+  private terminatePartialLine(): void {
+    const size = this.currentSize();
+    if (size === 0) return;
+    const fd = openSync(this.path, "r");
+    try {
+      const last = Buffer.alloc(1);
+      readSync(fd, last, 0, 1, size - 1);
+      if (last[0] !== 0x0a) appendFileSync(this.path, "\n");
+    } finally {
+      closeSync(fd);
+    }
   }
 
   private currentSize(): number {

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -55,6 +55,15 @@ describe("AuditLog", () => {
     expect(readdirSync(d).sort()).toEqual(["audit.jsonl", "audit.jsonl.1", "audit.jsonl.2"]);
     const recent = log.readRecent(4).map((r) => (r as { principalId?: string }).principalId);
     expect(recent).toEqual(["caller-16", "caller-17", "caller-18", "caller-19"]);
+  });
+
+  it("recovers from a line cut short by a crash", () => {
+    const path = join(dir(), "audit.jsonl");
+    new AuditLog({ path }).append(auth(1));
+    appendFileSync(path, '{"type":"auth","timestamp":"2026-12-20T00:00:0'); // crash mid-write
+    const reopened = new AuditLog({ path });
+    reopened.append(auth(3));
+    expect(reopened.readRecent(10).map((r) => (r as { principalId?: string }).principalId)).toEqual(["caller-1", "caller-3"]);
   });
 
   it("redacts secret-looking fields at any depth", () => {
