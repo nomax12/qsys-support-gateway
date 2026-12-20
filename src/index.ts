@@ -4,4 +4,5 @@ export { TenantMap, type TicketContext, type TicketScope, type CoreInScope, type
 export { checkHostAndOrigin } from "./security/hostCheck.js";
 export { loadConfig, ConfigError, type GatewayConfig } from "./config.js";
 export { createGatewayServer, type GatewayServerOptions, type AuthEvent } from "./server.js";
+export { AuditLog, redact, type AuditRecord, type AuditLogOptions } from "./audit/auditLog.js";
 export { GATEWAY_VERSION } from "./version.js";
