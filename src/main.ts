@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { loadConfig, ConfigError } from "./config.js";
 import { CredentialStore } from "./security/credentials.js";
 import { TenantMap } from "./tenancy/tenantMap.js";
+import { AuditLog } from "./audit/auditLog.js";
 import { createGatewayServer, GATEWAY_NAME } from "./server.js";
 import { GATEWAY_VERSION } from "./version.js";
 
@@ -14,12 +15,14 @@ function fail(message: string): never {
 function main(): void {
   let config;
   let store;
+  let audit: AuditLog;
   try {
     config = loadConfig(process.env);
     store = CredentialStore.fromFile(config.credentialsPath);
     const tenants = TenantMap.fromFile(config.tenantsPath);
     tenants.assertEdgeSitesKnown(store.edgeSiteIds());
     tenants.assertCallersKnown(store.callerIds());
+    audit = new AuditLog({ path: config.auditLogPath });
   } catch (err) {
     fail(err instanceof ConfigError || err instanceof Error ? err.message : String(err));
   }
@@ -36,6 +39,7 @@ function main(): void {
         ca: config.tls.clientCaPath ? readFileSync(config.tls.clientCaPath) : undefined,
       },
       onAuthEvent: (event) => {
+        audit.append({ type: "auth", ...event });
         if (!event.ok) console.error(`[${GATEWAY_NAME}] sign-in refused: ${JSON.stringify(event)}`);
       },
     });
@@ -43,12 +47,17 @@ function main(): void {
     fail((err as Error).message);
   }
 
+  server.on("error", (err) => fail(`cannot listen on ${config.host}:${config.port}: ${err.message}`));
   server.listen(config.port, config.host, () => {
+    audit.append({ type: "system", timestamp: new Date().toISOString(), event: "gateway_started", version: GATEWAY_VERSION });
     const scheme = config.tls ? "https" : "http";
     console.error(`[${GATEWAY_NAME}] v${GATEWAY_VERSION} listening on ${scheme}://${config.host}:${config.port}/mcp`);
   });
 
-  const stop = () => server.close(() => process.exit(0));
+  const stop = () => {
+    audit.append({ type: "system", timestamp: new Date().toISOString(), event: "gateway_stopped", version: GATEWAY_VERSION });
+    server.close(() => process.exit(0));
+  };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
 }

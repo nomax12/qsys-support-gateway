@@ -55,9 +55,10 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
   - Declare every action with its tier (`ActionTier` in `src/index.ts`). Undeclared actions are Tier 3.
   - Only list the actions a caller may use. Tier 3 actions are never auto-applied.
   - `qsys_self_heal` is not exposed as one action. Its individual fixes may become Tier 2 actions after G3.
-- [ ] **G0.4 Gateway audit log**
+- [x] **G0.4 Gateway audit log**
   - Append-only JSONL of `GatewayAuditEntry`: caller, ticket, organization, Core, action, control, old value, new value, approver, result.
   - Keep field names compatible with QM's `WriteAuditEntry` so the two logs can be joined. Export for SIEM.
+  - **Done:** `src/audit/auditLog.ts`. Synchronous JSONL (`GATEWAY_AUDIT_LOG_PATH`), owner-only file mode, size rotation, secret-looking fields redacted. Records sign-ins (`auth`), gateway start and stop (`system`), and the `action` shape for G1/G3. Copying entries to the ticket comes with the Freshservice connector (G1.2).
 - [ ] **G0.5 Read-only and kill switches**
   - A global read-only switch, one per site, and a way to disable one site, one client or the whole gateway within minutes (the incident plan).
 - [ ] **G0.6 Edge link (decide, then build)**
