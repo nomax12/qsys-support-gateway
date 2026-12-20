@@ -5,4 +5,15 @@ export { checkHostAndOrigin } from "./security/hostCheck.js";
 export { loadConfig, ConfigError, type GatewayConfig } from "./config.js";
 export { createGatewayServer, type GatewayServerOptions, type AuthEvent } from "./server.js";
 export { AuditLog, redact, type AuditRecord, type AuditLogOptions } from "./audit/auditLog.js";
+export { ActionCatalog, DEFAULT_ACTIONS, type CatalogAction } from "./actions/catalog.js";
+export {
+  ActionGateway,
+  EdgeNotConnectedError,
+  noTicketProvider,
+  notConnectedExecutor,
+  type EdgeExecutor,
+  type EdgeRequest,
+  type InvokeResult,
+  type TicketContextProvider,
+} from "./actions/actionGateway.js";
 export { GATEWAY_VERSION } from "./version.js";

@@ -51,10 +51,11 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
   - `tenants.json` (later the CRM or directory): organization ID → Core ID(s) → edge link. Admin-only.
   - The gateway resolves the Core from the ticket's organization on the server. An agent-supplied Core name that does not match is rejected and audited.
   - **Done:** `src/tenancy/tenantMap.ts`, `tenants.example.json`. A ticket's helpdesk instance picks the tenant; linked assets, then department, narrow it to Cores. Read-only switches (global, tenant, site, Core) are carried into the scope for G0.5. Startup refuses edges for unknown sites and tenant callers missing from the credentials file.
-- [ ] **G0.3 Action catalog and tiers**
+- [x] **G0.3 Action catalog and tiers**
   - Declare every action with its tier (`ActionTier` in `src/index.ts`). Undeclared actions are Tier 3.
   - Only list the actions a caller may use. Tier 3 actions are never auto-applied.
   - `qsys_self_heal` is not exposed as one action. Its individual fixes may become Tier 2 actions after G3.
+  - **Done:** `src/actions/catalog.ts` (7 Tier 1 reads, `control.set` at Tier 2, `control.trigger` and `snapshot.load` at Tier 3) and `src/actions/actionGateway.ts`. The checks run in a fixed order: the action exists, the caller's `maxTier` allows it (default 1), the arguments are exactly the declared ones, the ticket is known, and the Core is in scope. Then reads run, writes are held as pending, and writes to a read-only Core are refused. Every request is audited. `fixedArgs` pin options such as `autoHeal: false`. The ticket provider and edge executor are interfaces that G1.2 and G0.6 fill in.
 - [x] **G0.4 Gateway audit log**
   - Append-only JSONL of `GatewayAuditEntry`: caller, ticket, organization, Core, action, control, old value, new value, approver, result.
   - Keep field names compatible with QM's `WriteAuditEntry` so the two logs can be joined. Export for SIEM.

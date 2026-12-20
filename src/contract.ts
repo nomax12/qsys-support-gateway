@@ -37,7 +37,9 @@ export interface GatewayAuditEntry {
   timestamp: string;
   caller: string;
   ticketId?: string;
-  organizationId: string;
+  /** Tenant ID. Absent when a request was refused before its tenant was known. */
+  organizationId?: string;
+  /** The Core acted on, or the Core the agent asked for when the request was refused. */
   coreId: string;
   action: string;
   tier: ActionTier;

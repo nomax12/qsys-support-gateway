@@ -17,7 +17,7 @@ The two MCP servers are built for one technician who owns the connection. This g
 
 ## Status
 
-Early (`0.0.1`). Done: sign-in (G0.1), the tenant map (G0.2) and the audit log (G0.4). The gateway serves MCP to signed-in callers, checks edge sign-in, and resolves each ticket to its tenant's Cores. It doesn't reach any Core yet. The first support tool is Freshservice ([`docs/freshservice.md`](docs/freshservice.md)).
+Early (`0.0.1`). Done: sign-in (G0.1), the tenant map (G0.2), the action catalog (G0.3) and the audit log (G0.4). The gateway serves MCP to signed-in callers, checks edge sign-in, and resolves each ticket to its tenant's Cores. It doesn't reach any Core yet. The first support tool is Freshservice ([`docs/freshservice.md`](docs/freshservice.md)).
 
 - [`docs/SUPPORT_ROADMAP.md`](docs/SUPPORT_ROADMAP.md) is the source design: architecture, integration contract, permission tiers, security and metrics.
 - [`ROADMAP.md`](ROADMAP.md) turns it into work items (G0–G4) and maps each one onto existing work in the other repos.
@@ -42,7 +42,19 @@ GATEWAY_CREDENTIALS_PATH=./credentials.json GATEWAY_TENANTS_PATH=./tenants.json 
 # listening on http://127.0.0.1:3180/mcp
 ```
 
-Point an MCP client at `/mcp` with `Authorization: Bearer <token>`. The only tool so far is `gateway_whoami`.
+Point an MCP client at `/mcp` with `Authorization: Bearer <token>`. Tools:
+
+| Tool | Tier | Q-SYS-MCP tool at the site |
+|---|---|---|
+| `gateway_whoami` | 1 | — |
+| `gateway_ticket_scope` | 1 | — (lists the Cores a ticket may reach) |
+| `gateway_core_status`, `gateway_core_health`, `gateway_core_diagnose` | 1 | `qsys_status`, `qsys_get_system_health`, `qsys_diagnose_system` |
+| `gateway_room_readiness` | 1 | `qsys_room_readiness_check`, always with `autoHeal: false` |
+| `gateway_component_list`, `gateway_component_controls`, `gateway_control_get` | 1 | `qsys_list_components`, `qsys_get_component_controls`, `qsys_get_control` |
+| `gateway_control_set` | 2 | `qsys_set_control` (held for approval) |
+| `gateway_control_trigger`, `gateway_snapshot_load` | 3 | `qsys_trigger_control`, `qsys_load_snapshot` (held for approval) |
+
+A caller sees only tools at or below its `maxTier` (set per caller in the credentials file; default 1). Every action takes a `ticketId` and a `coreId` from `gateway_ticket_scope`. Until the Freshservice connector (G1.2) and the edge link (G0.6) land, tickets can't be resolved and reads report `edge_not_connected`.
 
 | Endpoint | Who | Sign-in |
 |---|---|---|
@@ -65,7 +77,7 @@ Point an MCP client at `/mcp` with `Authorization: Bearer <token>`. The only too
 
 ### Credentials
 
-- `npm run new-credential -- caller <id>`: a caller token.
+- `npm run new-credential -- caller <id>`: a caller token. Add `"maxTier": 2` or `3` to the entry to let it request writes (still held for approval).
 - `npm run new-credential -- plugin <id> <siteId>`: a connector-plugin token, bound to one site.
 - `npm run new-credential -- box <id> <siteId> <client-cert.pem>`: a box's certificate fingerprint, bound to one site.
 

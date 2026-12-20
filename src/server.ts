@@ -3,7 +3,10 @@ import https from "node:https";
 import { TLSSocket } from "node:tls";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { CredentialStore, type AuthFailure, type PeerCertificate } from "./security/credentials.js";
+import { z } from "zod";
+import { ActionGateway, type InvokeResult } from "./actions/actionGateway.js";
+import { ActionCatalog } from "./actions/catalog.js";
+import { CredentialStore, type AuthFailure, type Caller, type PeerCertificate } from "./security/credentials.js";
 import { checkHostAndOrigin } from "./security/hostCheck.js";
 import { GATEWAY_VERSION } from "./version.js";
 
@@ -28,6 +31,8 @@ export interface GatewayServerOptions {
   /** PEM contents. With `ca`, the server asks for client certificates (box edges). */
   tls?: { cert: string | Buffer; key: string | Buffer; ca?: string | Buffer };
   onAuthEvent?: (event: AuthEvent) => void;
+  /** Catalog actions offered as MCP tools. Without it, only `gateway_whoami` is offered. */
+  actions?: ActionGateway;
 }
 
 /**
@@ -78,7 +83,7 @@ export function createGatewayServer(options: GatewayServerOptions): http.Server 
       }
       emit({ endpoint, ok: true, principalId: auth.principal.id, remoteAddress });
 
-      const mcp = buildMcpServer(auth.principal.id);
+      const mcp = buildMcpServer(auth.principal, options.actions);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       res.on("close", () => {
         void transport.close();
@@ -135,19 +140,55 @@ export function createGatewayServer(options: GatewayServerOptions): http.Server 
   return http.createServer(wrapped);
 }
 
-function buildMcpServer(callerId: string): McpServer {
+function buildMcpServer(caller: Caller, actions?: ActionGateway): McpServer {
   const server = new McpServer({ name: GATEWAY_NAME, version: GATEWAY_VERSION });
   server.registerTool(
     "gateway_whoami",
     {
       title: "Who am I",
-      description: "Return the signed-in caller's ID and the gateway version. Tier 1 (read).",
+      description: "Return the signed-in caller's ID, the highest tier it may request, and the gateway version. Tier 1 (read).",
     },
-    async () => ({
-      content: [{ type: "text", text: JSON.stringify({ callerId, gatewayVersion: GATEWAY_VERSION }) }],
-    }),
+    async () => text({ callerId: caller.id, maxTier: caller.maxTier, gatewayVersion: GATEWAY_VERSION }),
   );
+  if (!actions) return server;
+
+  const ticketId = z.string().min(1).max(64).describe("The support ticket this work is for. The gateway looks it up in the helpdesk.");
+  const coreId = z.string().min(1).max(128).describe("A Core ID from gateway_ticket_scope for this ticket.");
+
+  server.registerTool(
+    "gateway_ticket_scope",
+    {
+      title: "Cores for a ticket",
+      description: "List the Cores this ticket may reach, and why (linked asset, department, or whole tenant). Call this first. Tier 1 (read).",
+      inputSchema: { ticketId },
+    },
+    async ({ ticketId: id }) => {
+      const scope = await actions.ticketScope(caller.id, id);
+      return scope.ok ? text(scope.value) : text({ status: "rejected", reason: scope.reason }, true);
+    },
+  );
+
+  // Only the actions this caller's tier allows are listed at all.
+  for (const action of actions.catalog.list(caller.maxTier)) {
+    server.registerTool(
+      ActionCatalog.toolName(action.name),
+      {
+        title: action.name,
+        description: `${action.description} Tier ${action.tier}.`,
+        inputSchema: { ticketId, coreId, ...action.input },
+      },
+      async (input: Record<string, unknown>) => {
+        const { ticketId: id, coreId: core, ...args } = input as { ticketId: string; coreId: string } & Record<string, unknown>;
+        const result: InvokeResult = await actions.invoke(caller.id, caller.maxTier, action.name, { ticketId: id, coreId: core, args });
+        return text(result, result.status === "rejected" || result.status === "error");
+      },
+    );
+  }
   return server;
+}
+
+function text(value: unknown, isError = false) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value) }], ...(isError ? { isError: true } : {}) };
 }
 
 function peerCertificateOf(req: http.IncomingMessage): PeerCertificate | undefined {

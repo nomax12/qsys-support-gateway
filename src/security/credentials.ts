@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
+import { ActionTier } from "../contract.js";
 
 /**
  * Credential store for the two kinds of principal that reach the gateway:
@@ -22,7 +23,12 @@ const BEARER = /^Bearer ([A-Za-z0-9._~+/-]{32,}=*)$/;
 const Id = z.string().min(1).max(128).regex(/^[A-Za-z0-9._-]+$/, "letters, digits, '.', '_' and '-' only");
 
 const CallerSchema = z
-  .object({ id: Id, tokenSha256: z.string().regex(SHA256_HEX, "64 lowercase hex characters") })
+  .object({
+    id: Id,
+    tokenSha256: z.string().regex(SHA256_HEX, "64 lowercase hex characters"),
+    /** Highest action tier this caller may request. Read-only (1) unless raised. */
+    maxTier: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(1),
+  })
   .strict();
 
 const PluginEdgeSchema = z
@@ -55,6 +61,7 @@ const CredentialFileSchema = z
 
 export interface Caller {
   id: string;
+  maxTier: ActionTier;
 }
 
 export type EdgeCredential =
@@ -109,7 +116,7 @@ export class CredentialStore {
     this.callers = file.callers.map((c) => {
       claimId(c.id);
       claimHash(c.tokenSha256, c.id);
-      return { hash: Buffer.from(c.tokenSha256, "hex"), principal: { id: c.id } };
+      return { hash: Buffer.from(c.tokenSha256, "hex"), principal: { id: c.id, maxTier: c.maxTier as ActionTier } };
     });
 
     this.pluginEdges = [];
