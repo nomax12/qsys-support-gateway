@@ -17,7 +17,7 @@ The two MCP servers are built for one technician who owns the connection. This g
 
 ## Status
 
-Bootstrap only. The repo holds the plan, the shared contract types and the CI and review setup. There is no gateway code yet.
+Early (`0.0.1`). Sign-in (G0.1) is done: the gateway serves MCP over Streamable HTTP to signed-in callers and checks edge sign-in. It doesn't reach any Core yet; the tenant map (G0.2) and action catalog (G0.3) come next.
 
 - [`docs/SUPPORT_ROADMAP.md`](docs/SUPPORT_ROADMAP.md) is the source design: architecture, integration contract, permission tiers, security and metrics.
 - [`ROADMAP.md`](ROADMAP.md) turns it into work items (G0–G4) and maps each one onto existing work in the other repos.
@@ -30,10 +30,47 @@ Bootstrap only. The repo holds the plan, the shared contract types and the CI an
 4. **Every call is audited** with caller, Core, control, old value and new value, and copied to the ticket.
 5. **Sites dial out.** Clients open no inbound ports.
 
-## Development
+## Running the gateway
 
 ```bash
 npm install
+npm run build
+npm run new-credential -- caller agent-helpdesk   # prints a credentials entry and a one-time token
+# put the entry in credentials.json (see credentials.example.json)
+GATEWAY_CREDENTIALS_PATH=./credentials.json npm start
+# listening on http://127.0.0.1:3180/mcp
+```
+
+Point an MCP client at `/mcp` with `Authorization: Bearer <token>`. The only tool so far is `gateway_whoami`.
+
+| Endpoint | Who | Sign-in |
+|---|---|---|
+| `GET /health` | Load balancers, monitoring | None; returns only `{"status":"ok"}` |
+| `POST /mcp` | Agents and connectors (callers) | Bearer token |
+| `POST /edge/hello` | Site edges (`{"siteId": "…"}`) | Plugin: bearer token. Box: client certificate. Each credential is bound to one site. |
+
+### Configuration
+
+| Variable | Default | Notes |
+|---|---|---|
+| `GATEWAY_CREDENTIALS_PATH` | required | The gateway never starts without sign-in. |
+| `GATEWAY_HOST` / `GATEWAY_PORT` | `127.0.0.1` / `3180` | |
+| `GATEWAY_ALLOWED_HOSTS` | loopback names | Required off loopback. Entries without a port match any port. |
+| `GATEWAY_ALLOWED_ORIGINS` | none | Any browser `Origin` not listed is refused. |
+| `GATEWAY_TLS_CERT`, `GATEWAY_TLS_KEY` | none | Required off loopback unless `GATEWAY_BEHIND_TLS_PROXY=true`. |
+| `GATEWAY_TLS_CLIENT_CA` | none | Required when any box edge is configured. |
+
+### Credentials
+
+- `npm run new-credential -- caller <id>`: a caller token.
+- `npm run new-credential -- plugin <id> <siteId>`: a connector-plugin token, bound to one site.
+- `npm run new-credential -- box <id> <siteId> <client-cert.pem>`: a box's certificate fingerprint, bound to one site.
+
+The file stores only SHA-256 hashes of tokens. Tokens are shown once, are compared in constant time, and never appear in logs. Caller tokens don't work on edge endpoints, and edge tokens don't work on `/mcp`.
+
+## Development
+
+```bash
 npm run typecheck
 npm run build
 npm test

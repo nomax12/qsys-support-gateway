@@ -4,3 +4,5 @@ dist/
 .env
 data/
 tenants.json
+credentials.json
+certs/
