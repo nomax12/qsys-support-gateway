@@ -2,7 +2,7 @@
 
 A multi-tenant gateway that lets any helpdesk or support portal give clients **agentic support on Q-SYS systems**. An agent reads a ticket, inspects the client's Core through this gateway, and resolves or escalates the issue. The agent never holds Core credentials.
 
-It is the support layer of the Q-SYS agentic suite: tools to build, manage and maintain a Q-SYS environment.
+It is the support layer of the Q-SYS agentic suite (GitHub topic [`qsys-agentic-suite`](https://github.com/topics/qsys-agentic-suite)): tools to build, manage and maintain a Q-SYS environment.
 
 | Repo | Role | Answers |
 |---|---|---|
@@ -92,3 +92,7 @@ npm test
 ```
 
 All changes after the bootstrap go through pull requests reviewed by a different agent. See [`AGENTS.md`](AGENTS.md).
+
+## License
+
+[MIT](./LICENSE) © 2026 Noah Maxwell

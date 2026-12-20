@@ -50,7 +50,7 @@ const TenantSchema = z
     name: z.string().min(1),
     /** Caller IDs (from the credentials file) allowed to act for this tenant. */
     callers: z.array(Id).min(1, "at least one caller must be allowed"),
-    /** Helpdesk instances whose tickets belong to this tenant, e.g. `{ system: "freshservice", instance: "jbu.freshservice.com" }`. */
+    /** Helpdesk instances whose tickets belong to this tenant, e.g. `{ system: "freshservice", instance: "example.freshservice.com" }`. */
     support: z.array(z.object({ system: SupportSystem, instance: Instance }).strict()).min(1),
     readOnly: z.boolean().default(false),
     sites: z.array(SiteSchema).min(1, "a tenant needs at least one site"),
