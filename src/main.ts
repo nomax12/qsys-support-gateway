@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { loadConfig, ConfigError } from "./config.js";
 import { CredentialStore } from "./security/credentials.js";
+import { TenantMap } from "./tenancy/tenantMap.js";
 import { createGatewayServer, GATEWAY_NAME } from "./server.js";
 import { GATEWAY_VERSION } from "./version.js";
 
@@ -16,6 +17,9 @@ function main(): void {
   try {
     config = loadConfig(process.env);
     store = CredentialStore.fromFile(config.credentialsPath);
+    const tenants = TenantMap.fromFile(config.tenantsPath);
+    tenants.assertEdgeSitesKnown(store.edgeSiteIds());
+    tenants.assertCallersKnown(store.callerIds());
   } catch (err) {
     fail(err instanceof ConfigError || err instanceof Error ? err.message : String(err));
   }

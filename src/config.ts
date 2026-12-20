@@ -6,6 +6,8 @@ export interface GatewayConfig {
   host: string;
   port: number;
   credentialsPath: string;
+  tenantsPath: string;
+  auditLogPath: string;
   allowedHosts: string[];
   allowedOrigins: string[];
   tls?: { certPath: string; keyPath: string; clientCaPath?: string };
@@ -28,6 +30,8 @@ export function isLoopback(host: string): boolean {
  * | `GATEWAY_HOST` | `127.0.0.1` |
  * | `GATEWAY_PORT` | `3180` |
  * | `GATEWAY_CREDENTIALS_PATH` | required |
+ * | `GATEWAY_TENANTS_PATH` | required |
+ * | `GATEWAY_AUDIT_LOG_PATH` | `./data/audit.jsonl` |
  * | `GATEWAY_ALLOWED_HOSTS` | loopback names when bound to loopback; required otherwise |
  * | `GATEWAY_ALLOWED_ORIGINS` | none (every browser `Origin` is refused) |
  * | `GATEWAY_TLS_CERT`, `GATEWAY_TLS_KEY` | none |
@@ -50,6 +54,14 @@ export function loadConfig(env: NodeJS.ProcessEnv): GatewayConfig {
         "Create one with `npm run new-credential -- caller <id>` (see credentials.example.json).",
     );
   }
+
+  const tenantsPath = env.GATEWAY_TENANTS_PATH?.trim();
+  if (!tenantsPath) {
+    throw new ConfigError(
+      "GATEWAY_TENANTS_PATH is required: the gateway resolves every ticket to a tenant and its Cores (see tenants.example.json).",
+    );
+  }
+  const auditLogPath = env.GATEWAY_AUDIT_LOG_PATH?.trim() || "./data/audit.jsonl";
 
   const loopback = isLoopback(host);
   const allowedHosts = list(env.GATEWAY_ALLOWED_HOSTS);
@@ -81,7 +93,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): GatewayConfig {
     );
   }
 
-  return { host, port, credentialsPath, allowedHosts, allowedOrigins: list(env.GATEWAY_ALLOWED_ORIGINS), tls, behindTlsProxy };
+  return { host, port, credentialsPath, tenantsPath, auditLogPath, allowedHosts, allowedOrigins: list(env.GATEWAY_ALLOWED_ORIGINS), tls, behindTlsProxy };
 }
 
 function list(value: string | undefined): string[] {

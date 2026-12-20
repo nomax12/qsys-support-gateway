@@ -17,7 +17,7 @@ The two MCP servers are built for one technician who owns the connection. This g
 
 ## Status
 
-Early (`0.0.1`). Sign-in (G0.1) is done: the gateway serves MCP over Streamable HTTP to signed-in callers and checks edge sign-in. It doesn't reach any Core yet; the tenant map (G0.2) and action catalog (G0.3) come next.
+Early (`0.0.1`). Done: sign-in (G0.1) and the tenant map (G0.2). The gateway serves MCP to signed-in callers, checks edge sign-in, and resolves each ticket to its tenant's Cores. It doesn't reach any Core yet. The first support tool is Freshservice ([`docs/freshservice.md`](docs/freshservice.md)).
 
 - [`docs/SUPPORT_ROADMAP.md`](docs/SUPPORT_ROADMAP.md) is the source design: architecture, integration contract, permission tiers, security and metrics.
 - [`ROADMAP.md`](ROADMAP.md) turns it into work items (G0–G4) and maps each one onto existing work in the other repos.
@@ -37,7 +37,8 @@ npm install
 npm run build
 npm run new-credential -- caller agent-helpdesk   # prints a credentials entry and a one-time token
 # put the entry in credentials.json (see credentials.example.json)
-GATEWAY_CREDENTIALS_PATH=./credentials.json npm start
+# write tenants.json (see tenants.example.json)
+GATEWAY_CREDENTIALS_PATH=./credentials.json GATEWAY_TENANTS_PATH=./tenants.json npm start
 # listening on http://127.0.0.1:3180/mcp
 ```
 
@@ -54,6 +55,7 @@ Point an MCP client at `/mcp` with `Authorization: Bearer <token>`. The only too
 | Variable | Default | Notes |
 |---|---|---|
 | `GATEWAY_CREDENTIALS_PATH` | required | The gateway never starts without sign-in. |
+| `GATEWAY_TENANTS_PATH` | required | Tenants, their helpdesk instances, sites and Cores. |
 | `GATEWAY_HOST` / `GATEWAY_PORT` | `127.0.0.1` / `3180` | |
 | `GATEWAY_ALLOWED_HOSTS` | loopback names | Required off loopback. Entries without a port match any port. |
 | `GATEWAY_ALLOWED_ORIGINS` | none | Any browser `Origin` not listed is refused. |
