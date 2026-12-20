@@ -50,7 +50,7 @@ describe("CredentialStore validation", () => {
 
 describe("authenticateCaller", () => {
   it("accepts a known caller token", () => {
-    expect(store.authenticateCaller(`Bearer ${CALLER_TOKEN}`)).toEqual({ ok: true, principal: { id: "agent-helpdesk" } });
+    expect(store.authenticateCaller(`Bearer ${CALLER_TOKEN}`)).toEqual({ ok: true, principal: { id: "agent-helpdesk", maxTier: 1 } });
   });
 
   it("refuses missing, malformed and unknown tokens", () => {
@@ -62,6 +62,14 @@ describe("authenticateCaller", () => {
 
   it("does not accept an edge token as a caller", () => {
     expect(store.authenticateCaller(`Bearer ${PLUGIN_TOKEN}`)).toEqual({ ok: false, reason: "unknown_credentials" });
+  });
+});
+
+describe("caller tiers", () => {
+  it("defaults to Tier 1 and accepts an explicit maxTier", () => {
+    const s = CredentialStore.fromJson({ callers: [{ id: "tech", tokenSha256: hashToken(CALLER_TOKEN), maxTier: 2 }] });
+    expect(s.authenticateCaller(`Bearer ${CALLER_TOKEN}`)).toEqual({ ok: true, principal: { id: "tech", maxTier: 2 } });
+    expect(() => CredentialStore.fromJson({ callers: [{ id: "x", tokenSha256: hashToken("y"), maxTier: 4 }] })).toThrow(/maxTier/);
   });
 });
 

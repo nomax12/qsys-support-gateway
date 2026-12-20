@@ -4,6 +4,8 @@ import { loadConfig, ConfigError } from "./config.js";
 import { CredentialStore } from "./security/credentials.js";
 import { TenantMap } from "./tenancy/tenantMap.js";
 import { AuditLog } from "./audit/auditLog.js";
+import { ActionGateway, noTicketProvider, notConnectedExecutor } from "./actions/actionGateway.js";
+import { ActionCatalog, DEFAULT_ACTIONS } from "./actions/catalog.js";
 import { createGatewayServer, GATEWAY_NAME } from "./server.js";
 import { GATEWAY_VERSION } from "./version.js";
 
@@ -16,10 +18,11 @@ function main(): void {
   let config;
   let store;
   let audit: AuditLog;
+  let tenants: TenantMap;
   try {
     config = loadConfig(process.env);
     store = CredentialStore.fromFile(config.credentialsPath);
-    const tenants = TenantMap.fromFile(config.tenantsPath);
+    tenants = TenantMap.fromFile(config.tenantsPath);
     tenants.assertEdgeSitesKnown(store.edgeSiteIds());
     tenants.assertCallersKnown(store.callerIds());
     audit = new AuditLog({ path: config.auditLogPath });
@@ -38,6 +41,14 @@ function main(): void {
         key: readFileSync(config.tls.keyPath),
         ca: config.tls.clientCaPath ? readFileSync(config.tls.clientCaPath) : undefined,
       },
+      // The Freshservice connector (G1.2) and edge link (G0.6) replace these two placeholders.
+      actions: new ActionGateway({
+        catalog: new ActionCatalog(DEFAULT_ACTIONS),
+        tenants,
+        tickets: noTicketProvider,
+        executor: notConnectedExecutor,
+        audit: (record) => audit.append(record),
+      }),
       onAuthEvent: (event) => {
         audit.append({ type: "auth", ...event });
         if (!event.ok) console.error(`[${GATEWAY_NAME}] sign-in refused: ${JSON.stringify(event)}`);
