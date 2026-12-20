@@ -1,0 +1,32 @@
+{
+  "readOnly": false,
+  "tenants": [
+    {
+      "id": "example-university",
+      "name": "Example University",
+      "callers": ["agent-helpdesk"],
+      "support": [{ "system": "freshservice", "instance": "example.freshservice.com" }],
+      "sites": [
+        {
+          "id": "example-main-campus",
+          "name": "Main campus",
+          "cores": [
+            {
+              "id": "chapel-core",
+              "name": "Chapel Core 110f",
+              "assets": ["1042"],
+              "departments": ["campus-ministries"]
+            },
+            {
+              "id": "arena-core",
+              "name": "Arena Core 8 Flex",
+              "assets": ["1043"],
+              "departments": ["athletics"],
+              "readOnly": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
