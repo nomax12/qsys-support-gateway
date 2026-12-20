@@ -23,7 +23,6 @@ function main(): void {
     tenants.assertEdgeSitesKnown(store.edgeSiteIds());
     tenants.assertCallersKnown(store.callerIds());
     audit = new AuditLog({ path: config.auditLogPath });
-    audit.append({ type: "system", timestamp: new Date().toISOString(), event: "gateway_started", version: GATEWAY_VERSION });
   } catch (err) {
     fail(err instanceof ConfigError || err instanceof Error ? err.message : String(err));
   }
@@ -48,7 +47,9 @@ function main(): void {
     fail((err as Error).message);
   }
 
+  server.on("error", (err) => fail(`cannot listen on ${config.host}:${config.port}: ${err.message}`));
   server.listen(config.port, config.host, () => {
+    audit.append({ type: "system", timestamp: new Date().toISOString(), event: "gateway_started", version: GATEWAY_VERSION });
     const scheme = config.tls ? "https" : "http";
     console.error(`[${GATEWAY_NAME}] v${GATEWAY_VERSION} listening on ${scheme}://${config.host}:${config.port}/mcp`);
   });
