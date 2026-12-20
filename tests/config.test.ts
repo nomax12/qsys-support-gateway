@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig } from "../src/config.js";
 
-const base = { GATEWAY_CREDENTIALS_PATH: "/etc/gateway/credentials.json" };
+const base = { GATEWAY_CREDENTIALS_PATH: "/etc/gateway/credentials.json", GATEWAY_TENANTS_PATH: "/etc/gateway/tenants.json" };
 
 describe("loadConfig", () => {
   it("refuses to start without a credentials file", () => {
     expect(() => loadConfig({})).toThrow(ConfigError);
     expect(() => loadConfig({})).toThrow(/never runs without sign-in/);
+  });
+
+  it("refuses to start without a tenant map", () => {
+    expect(() => loadConfig({ GATEWAY_CREDENTIALS_PATH: "/c.json" })).toThrow(/GATEWAY_TENANTS_PATH is required/);
   });
 
   it("defaults to loopback with loopback host names", () => {
@@ -16,6 +20,7 @@ describe("loadConfig", () => {
     expect(c.allowedHosts).toEqual(["localhost", "127.0.0.1", "[::1]"]);
     expect(c.allowedOrigins).toEqual([]);
     expect(c.tls).toBeUndefined();
+    expect(c.auditLogPath).toBe("./data/audit.jsonl");
   });
 
   it("requires allowed hosts and TLS off loopback", () => {

@@ -47,9 +47,10 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
   - The server refuses to start without a token store. No anonymous mode once any client Core is attached.
   - Share the implementation with QM 5.2 / QM 5.3 and AN N0.3 rather than writing it three times.
   - **Done:** `src/security/` (credentials, host/origin check), `src/server.ts` (`/mcp`, `/edge/hello`, `/health`), `src/config.ts`. Edge credentials follow ADR 0001: plugin token or box client certificate, each bound to one site. QM 5.2 and AN N0.3 can reuse `src/security/` once it is published as a package.
-- [ ] **G0.2 Tenant map**
+- [x] **G0.2 Tenant map**
   - `tenants.json` (later the CRM or directory): organization ID → Core ID(s) → edge link. Admin-only.
   - The gateway resolves the Core from the ticket's organization on the server. An agent-supplied Core name that does not match is rejected and audited.
+  - **Done:** `src/tenancy/tenantMap.ts`, `tenants.example.json`. A ticket's helpdesk instance picks the tenant; linked assets, then department, narrow it to Cores. Read-only switches (global, tenant, site, Core) are carried into the scope for G0.5. Startup refuses edges for unknown sites and tenant callers missing from the credentials file.
 - [ ] **G0.3 Action catalog and tiers**
   - Declare every action with its tier (`ActionTier` in `src/index.ts`). Undeclared actions are Tier 3.
   - Only list the actions a caller may use. Tier 3 actions are never auto-applied.
@@ -78,7 +79,7 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
   - Read-only Dante and network checks backed by AN.
 - [ ] **G1.2 Support-tool connector interface**
   - One interface: fetch ticket, history and attachments; post an internal note; draft a reply; hold an action for approval.
-  - First implementation: a generic webhook and REST connector. Then one real support stack.
+  - First implementation: **Freshservice** (first adopter). See [`docs/freshservice.md`](docs/freshservice.md). A generic webhook connector follows.
 - [ ] **G1.3 Findings as internal notes**
   - Plain-language findings with the evidence behind them. Never include tokens, passwords or network addresses.
 - [ ] **G1.4 Prompt-injection tests**

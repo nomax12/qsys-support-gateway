@@ -157,6 +157,16 @@ export class CredentialStore {
     return CredentialStore.fromJson(data);
   }
 
+  /** Caller IDs, so the tenant map can be checked for typos. */
+  callerIds(): string[] {
+    return this.callers.map((c) => c.principal.id);
+  }
+
+  /** Site IDs named by edge credentials. Each must exist in the tenant map. */
+  edgeSiteIds(): string[] {
+    return [...this.pluginEdges.map((e) => e.principal.siteId), ...[...this.boxEdges.values()].map((e) => e.siteId)];
+  }
+
   /** True when any edge signs in with a client certificate, so TLS with a client CA is required. */
   get hasBoxEdges(): boolean {
     return this.boxEdges.size > 0;
