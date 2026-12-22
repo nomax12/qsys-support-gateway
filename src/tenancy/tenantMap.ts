@@ -100,6 +100,13 @@ export interface TicketScope {
 export type ScopeFailure = "unknown_tenant" | "caller_not_allowed" | "core_out_of_scope";
 export type ScopeResult<T> = { ok: true; value: T } | { ok: false; reason: ScopeFailure };
 
+export const SCOPE_MESSAGES: Record<"unknown_ticket" | ScopeFailure, string> = {
+  unknown_ticket: "the support tool has no such ticket",
+  unknown_tenant: "the ticket's helpdesk is not mapped to a tenant",
+  caller_not_allowed: "this caller may not act for the ticket's tenant",
+  core_out_of_scope: "that Core is not in this ticket's scope",
+};
+
 export class TenantMap {
   private readonly byInstance = new Map<string, Tenant>();
   private readonly siteIds = new Set<string>();
@@ -150,6 +157,15 @@ export class TenantMap {
 
   hasSite(siteId: string): boolean {
     return this.siteIds.has(siteId);
+  }
+
+  hasSupport(system: SupportSystemName, instance: string): boolean {
+    return this.byInstance.has(instanceKey(system, instance));
+  }
+
+  /** Whether a caller may act for the tenant that owns a helpdesk. */
+  callerServes(callerId: string, system: SupportSystemName, instance: string): boolean {
+    return this.byInstance.get(instanceKey(system, instance))?.callers.includes(callerId) ?? false;
   }
 
   /** Every edge credential must point at a site in this map, or the gateway refuses to start. */

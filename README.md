@@ -17,7 +17,7 @@ The two MCP servers are built for one technician who owns the connection. This g
 
 ## Status
 
-Early (`0.0.1`). Done: sign-in (G0.1), the tenant map (G0.2), the action catalog (G0.3), the audit log (G0.4) and the edge link (G0.6). The gateway serves MCP to signed-in callers, resolves each ticket to its tenant's Cores, and runs reads through the site's edge. It can't look up tickets until the Freshservice connector (G1.2) is in, so agents can't reach a Core yet. The first support tool is Freshservice ([`docs/freshservice.md`](docs/freshservice.md)).
+Early (`0.0.1`). Done: sign-in (G0.1), the tenant map (G0.2), the action catalog (G0.3), the audit log (G0.4), the edge link (G0.6) and the Freshservice connector (G1.2). The gateway serves MCP to signed-in callers, resolves each ticket to its tenant's Cores, runs reads through the site's edge, and adds findings to the ticket as internal notes. So far it has only run against a mock Core and a fake Freshservice. See [`docs/freshservice.md`](docs/freshservice.md) for setup and a rehearsal.
 
 - [`docs/SUPPORT_ROADMAP.md`](docs/SUPPORT_ROADMAP.md) is the source design: architecture, integration contract, permission tiers, security and metrics.
 - [`ROADMAP.md`](ROADMAP.md) turns it into work items (G0–G4) and maps each one onto existing work in the other repos.
@@ -48,13 +48,15 @@ Point an MCP client at `/mcp` with `Authorization: Bearer <token>`. Tools:
 |---|---|---|
 | `gateway_whoami` | 1 | — |
 | `gateway_ticket_scope` | 1 | — (lists the Cores a ticket may reach) |
+| `gateway_ticket_read` | 1 | — (reads the ticket and its latest messages) |
+| `gateway_ticket_note` | 1 | — (adds an internal note, at most 10 per ticket per hour) |
 | `gateway_core_status`, `gateway_core_health`, `gateway_core_diagnose` | 1 | `qsys_status`, `qsys_get_system_health`, `qsys_diagnose_system` |
 | `gateway_room_readiness` | 1 | `qsys_room_readiness_check`, always with `autoHeal: false` |
 | `gateway_component_list`, `gateway_component_controls`, `gateway_control_get` | 1 | `qsys_list_components`, `qsys_get_component_controls`, `qsys_get_control` |
 | `gateway_control_set` | 2 | `qsys_set_control` (held for approval) |
 | `gateway_control_trigger`, `gateway_snapshot_load` | 3 | `qsys_trigger_control`, `qsys_load_snapshot` (held for approval) |
 
-A caller sees only tools at or below its `maxTier` (set per caller in the credentials file; default 1). Every action takes a `ticketId` and a `coreId` from `gateway_ticket_scope`. Until the Freshservice connector (G1.2) lands, tickets can't be resolved. When a site has no edge connected, reads report `edge_not_connected`.
+A caller sees only tools at or below its `maxTier` (set per caller in the credentials file; default 1). Every action takes a `ticketId` and a `coreId` from `gateway_ticket_scope`. A caller that serves several helpdesks names the ticket's, as in `example.freshservice.com/INC-123`. Without `GATEWAY_SUPPORT_PATH`, no ticket can be looked up. When a site has no edge connected, reads report `edge_not_connected`.
 
 | Endpoint | Who | Sign-in |
 |---|---|---|
@@ -69,6 +71,7 @@ A caller sees only tools at or below its `maxTier` (set per caller in the creden
 |---|---|---|
 | `GATEWAY_CREDENTIALS_PATH` | required | The gateway never starts without sign-in. |
 | `GATEWAY_TENANTS_PATH` | required | Tenants, their helpdesk instances, sites and Cores. |
+| `GATEWAY_SUPPORT_PATH` | none | Helpdesk connections ([`support.example.json`](support.example.json)). API keys stay in environment variables. |
 | `GATEWAY_AUDIT_LOG_PATH` | `./data/audit.jsonl` | JSONL, owner-only, rotated at 10 MiB (5 files kept). |
 | `GATEWAY_HOST` / `GATEWAY_PORT` | `127.0.0.1` / `3180` | |
 | `GATEWAY_ALLOWED_HOSTS` | loopback names | Required off loopback. Entries without a port match any port. |

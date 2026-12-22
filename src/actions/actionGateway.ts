@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ActionTier, type GatewayAuditEntry } from "../contract.js";
 import type { AuditRecord } from "../audit/auditLog.js";
-import type { CoreInScope, ScopeFailure, TenantMap, TicketContext, TicketScope } from "../tenancy/tenantMap.js";
+import { SupportToolError } from "../support/connector.js";
+import { SCOPE_MESSAGES, type CoreInScope, type ScopeFailure, type TenantMap, type TicketContext, type TicketScope } from "../tenancy/tenantMap.js";
 import { ActionCatalog, type CatalogAction } from "./catalog.js";
 
 /**
- * Fetches what the support tool knows about a ticket. The Freshservice connector (G1.2)
- * implements this from the helpdesk API; nothing here comes from the agent.
+ * Fetches what the support tool knows about a ticket. `SupportDesk` implements this from the
+ * helpdesk API; nothing here comes from the agent. Throws `SupportToolError` when the tool
+ * can't answer.
  */
 export interface TicketContextProvider {
   getTicketContext(callerId: string, ticketId: string): Promise<TicketContext | undefined>;
@@ -43,19 +45,20 @@ export const notConnectedExecutor: EdgeExecutor = {
   },
 };
 
-/** Used until a support-tool connector exists: no ticket can be resolved. */
+/** For a gateway with no support tool configured: no ticket can be resolved. */
 export const noTicketProvider: TicketContextProvider = {
   async getTicketContext() {
     return undefined;
   },
 };
 
+export type TicketFailure = "unknown_ticket" | "support_tool_error" | ScopeFailure;
+
 export type RejectReason =
   | "unknown_action"
   | "tier_not_allowed"
   | "invalid_arguments"
-  | "unknown_ticket"
-  | ScopeFailure
+  | TicketFailure
   | "read_only";
 
 export type InvokeResult =
@@ -96,10 +99,17 @@ export class ActionGateway {
   async ticketScope(
     callerId: string,
     ticketId: string,
-  ): Promise<{ ok: true; value: TicketScope } | { ok: false; reason: "unknown_ticket" | ScopeFailure }> {
-    const ticket = await this.options.tickets.getTicketContext(callerId, ticketId);
-    if (!ticket) return { ok: false, reason: "unknown_ticket" };
-    return this.options.tenants.resolveTicketScope(callerId, ticket);
+  ): Promise<{ ok: true; value: TicketScope } | { ok: false; reason: TicketFailure; message: string }> {
+    let ticket: TicketContext | undefined;
+    try {
+      ticket = await this.options.tickets.getTicketContext(callerId, ticketId);
+    } catch (err) {
+      if (!(err instanceof SupportToolError)) throw err;
+      return { ok: false, reason: "support_tool_error", message: err.message };
+    }
+    if (!ticket) return { ok: false, reason: "unknown_ticket", message: SCOPE_MESSAGES.unknown_ticket };
+    const scope = this.options.tenants.resolveTicketScope(callerId, ticket);
+    return scope.ok ? scope : { ...scope, message: SCOPE_MESSAGES[scope.reason] };
   }
 
   linkStatus(core: CoreInScope): CoreLinkStatus | undefined {
@@ -123,15 +133,16 @@ export class ActionGateway {
 
     const scope = await this.ticketScope(callerId, request.ticketId);
     if (!scope.ok) {
-      return this.reject(callerId, action.name, action.tier, request, scope.reason, scopeMessage(scope.reason));
+      return this.reject(callerId, action.name, action.tier, request, scope.reason, scope.message);
     }
     const core = this.options.tenants.authorizeCore(scope.value, request.coreId);
     if (!core.ok) {
-      return this.reject(callerId, action.name, action.tier, request, core.reason, scopeMessage(core.reason), scope.value.tenantId);
+      return this.reject(callerId, action.name, action.tier, request, core.reason, SCOPE_MESSAGES[core.reason], scope.value.tenantId);
     }
 
     const args: Record<string, unknown> = { ...parsed.data, ...action.fixedArgs, coreId: core.value.coreId };
-    const base = this.entry(callerId, action, request, scope.value.tenantId, core.value, args);
+    // The support tool's own ticket ID, so `INC-77` and `77` are one ticket in the log.
+    const base = this.entry(callerId, action, { ...request, ticketId: scope.value.ticketId }, scope.value.tenantId, core.value, args);
 
     if (action.tier >= ActionTier.AllowlistedWrite) {
       if (core.value.readOnly) {
@@ -213,18 +224,5 @@ export class ActionGateway {
 
   private record(entry: GatewayAuditEntry): void {
     this.options.audit?.({ type: "action", ...entry });
-  }
-}
-
-function scopeMessage(reason: "unknown_ticket" | ScopeFailure): string {
-  switch (reason) {
-    case "unknown_ticket":
-      return "the support tool has no such ticket";
-    case "unknown_tenant":
-      return "the ticket's helpdesk is not mapped to a tenant";
-    case "caller_not_allowed":
-      return "this caller may not act for the ticket's tenant";
-    case "core_out_of_scope":
-      return "that Core is not in this ticket's scope";
   }
 }

@@ -7,6 +7,7 @@ import { AuditLog } from "./audit/auditLog.js";
 import { ActionGateway, noTicketProvider } from "./actions/actionGateway.js";
 import { ActionCatalog, DEFAULT_ACTIONS } from "./actions/catalog.js";
 import { EdgeLink } from "./edge/edgeLink.js";
+import { loadConnectors, SupportDesk } from "./support/supportDesk.js";
 import { createGatewayServer, GATEWAY_NAME } from "./server.js";
 import { GATEWAY_VERSION } from "./version.js";
 
@@ -20,13 +21,17 @@ function main(): void {
   let store;
   let audit: AuditLog;
   let tenants: TenantMap;
+  let supportDesk: SupportDesk | undefined;
   try {
     config = loadConfig(process.env);
     store = CredentialStore.fromFile(config.credentialsPath);
     tenants = TenantMap.fromFile(config.tenantsPath);
     tenants.assertEdgeSitesKnown(store.edgeSiteIds());
     tenants.assertCallersKnown(store.callerIds());
+    const connectors = config.supportPath ? loadConnectors(config.supportPath, process.env, tenants) : undefined;
     audit = new AuditLog({ path: config.auditLogPath });
+    if (connectors) supportDesk = new SupportDesk({ connectors, tenants, audit: (record) => audit.append(record) });
+    else console.error(`[${GATEWAY_NAME}] GATEWAY_SUPPORT_PATH is not set, so no ticket can be looked up`);
   } catch (err) {
     fail(err instanceof ConfigError || err instanceof Error ? err.message : String(err));
   }
@@ -54,11 +59,11 @@ function main(): void {
         ca: config.tls.clientCaPath ? readFileSync(config.tls.clientCaPath) : undefined,
       },
       edgeLink,
-      // The Freshservice connector (G1.2) replaces the ticket placeholder.
+      supportDesk,
       actions: new ActionGateway({
         catalog: new ActionCatalog(DEFAULT_ACTIONS),
         tenants,
-        tickets: noTicketProvider,
+        tickets: supportDesk ?? noTicketProvider,
         executor: edgeLink,
         audit: (record) => audit.append(record),
       }),
