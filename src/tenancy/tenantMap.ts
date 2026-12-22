@@ -12,11 +12,11 @@ import { z } from "zod";
  *   1. Cores linked to an asset on the ticket (most specific).
  *   2. Cores linked to the ticket's department.
  *   3. Every Core of the tenant (the agent must still pick one; writes need approval anyway).
- * A ticket from an instance no tenant claims resolves to nothing.
+ * A ticket from an instance or client account no tenant claims resolves to nothing.
  */
 
 const Id = z.string().min(1).max(128).regex(/^[A-Za-z0-9._-]+$/, "letters, digits, '.', '_' and '-' only");
-const SupportSystem = z.enum(["freshservice", "generic"]);
+const SupportSystem = z.enum(["freshservice", "zohodesk", "servicenow", "generic"]);
 const Instance = z
   .string()
   .min(1)
@@ -51,7 +51,21 @@ const TenantSchema = z
     /** Caller IDs (from the credentials file) allowed to act for this tenant. */
     callers: z.array(Id).min(1, "at least one caller must be allowed"),
     /** Helpdesk instances whose tickets belong to this tenant, e.g. `{ system: "freshservice", instance: "example.freshservice.com" }`. */
-    support: z.array(z.object({ system: SupportSystem, instance: Instance }).strict()).min(1),
+    support: z
+      .array(
+        z
+          .object({
+            system: SupportSystem,
+            instance: Instance,
+            /**
+             * Only tickets of these clients in the helpdesk belong to this tenant (Zoho Desk account,
+             * ServiceNow company, Freshservice workspace). Required when tenants share an instance.
+             */
+            accounts: z.array(z.string().min(1)).min(1).optional(),
+          })
+          .strict(),
+      )
+      .min(1),
     readOnly: z.boolean().default(false),
     sites: z.array(SiteSchema).min(1, "a tenant needs at least one site"),
   })
@@ -80,6 +94,14 @@ export interface TicketContext {
   ticketId: string;
   assetIds?: string[];
   departmentId?: string;
+  /** The client the ticket is for, in a helpdesk that serves several. */
+  accountId?: string;
+}
+
+/** One helpdesk instance: a single tenant's, or split between tenants by account. */
+interface Helpdesk {
+  owner?: Tenant;
+  byAccount: Map<string, Tenant>;
 }
 
 export interface CoreInScope {
@@ -102,13 +124,13 @@ export type ScopeResult<T> = { ok: true; value: T } | { ok: false; reason: Scope
 
 export const SCOPE_MESSAGES: Record<"unknown_ticket" | ScopeFailure, string> = {
   unknown_ticket: "the support tool has no such ticket",
-  unknown_tenant: "the ticket's helpdesk is not mapped to a tenant",
+  unknown_tenant: "the ticket's helpdesk or client is not mapped to a tenant",
   caller_not_allowed: "this caller may not act for the ticket's tenant",
   core_out_of_scope: "that Core is not in this ticket's scope",
 };
 
 export class TenantMap {
-  private readonly byInstance = new Map<string, Tenant>();
+  private readonly helpdesks = new Map<string, Helpdesk>();
   private readonly siteIds = new Set<string>();
 
   private constructor(private readonly file: TenantFile) {
@@ -118,8 +140,16 @@ export class TenantMap {
       unique(tenantIds, tenant.id, "tenant id");
       for (const s of tenant.support) {
         const key = instanceKey(s.system, s.instance);
-        if (this.byInstance.has(key)) throw new Error(`helpdesk ${s.system}:${s.instance} is claimed by more than one tenant`);
-        this.byInstance.set(key, tenant);
+        const desk = this.helpdesks.get(key);
+        if (desk && (desk.owner || !s.accounts)) {
+          throw new Error(`helpdesk ${s.system}:${s.instance} is claimed by more than one tenant; to share it, list each tenant's accounts`);
+        }
+        const byAccount = desk?.byAccount ?? new Map<string, Tenant>();
+        for (const account of s.accounts ?? []) {
+          if (byAccount.has(account)) throw new Error(`account "${account}" of helpdesk ${s.system}:${s.instance} is listed twice`);
+          byAccount.set(account, tenant);
+        }
+        this.helpdesks.set(key, { owner: s.accounts ? undefined : tenant, byAccount });
       }
       const assets = new Set<string>();
       for (const site of tenant.sites) {
@@ -160,12 +190,13 @@ export class TenantMap {
   }
 
   hasSupport(system: SupportSystemName, instance: string): boolean {
-    return this.byInstance.has(instanceKey(system, instance));
+    return this.helpdesks.has(instanceKey(system, instance));
   }
 
-  /** Whether a caller may act for the tenant that owns a helpdesk. */
+  /** Whether a caller may act for any tenant of a helpdesk. Each ticket's tenant is checked again in `resolveTicketScope`. */
   callerServes(callerId: string, system: SupportSystemName, instance: string): boolean {
-    return this.byInstance.get(instanceKey(system, instance))?.callers.includes(callerId) ?? false;
+    const desk = this.helpdesks.get(instanceKey(system, instance));
+    return [desk?.owner, ...(desk?.byAccount.values() ?? [])].some((tenant) => tenant?.callers.includes(callerId));
   }
 
   /** Every edge credential must point at a site in this map, or the gateway refuses to start. */
@@ -187,7 +218,8 @@ export class TenantMap {
 
   /** Resolve which Cores a ticket may reach for this caller. */
   resolveTicketScope(callerId: string, ticket: TicketContext): ScopeResult<TicketScope> {
-    const tenant = this.byInstance.get(instanceKey(ticket.system, ticket.instance.trim().toLowerCase()));
+    const desk = this.helpdesks.get(instanceKey(ticket.system, ticket.instance.trim().toLowerCase()));
+    const tenant = desk?.owner ?? desk?.byAccount.get(ticket.accountId ?? "");
     if (!tenant) return { ok: false, reason: "unknown_tenant" };
     if (!tenant.callers.includes(callerId)) return { ok: false, reason: "caller_not_allowed" };
 

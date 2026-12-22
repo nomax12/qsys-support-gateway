@@ -130,4 +130,21 @@ describe("authorizeCore (cross-tenant gate)", () => {
     expect(map.authorizeCore(r.value, "arena-core")).toEqual({ ok: false, reason: "core_out_of_scope" });
     expect(map.authorizeCore(r.value, "acme-core")).toEqual({ ok: false, reason: "core_out_of_scope" });
   });
+
+  it("lets tenants share a helpdesk only when each lists its own accounts", () => {
+    const share = (a: object, b: object) => () =>
+      TenantMap.fromJson({
+        tenants: [a, b].map((support, i) => ({
+          id: `t${i}`,
+          name: "T",
+          callers: ["agent"],
+          support: [{ system: "zohodesk", instance: "desk.zoho.com/1", ...support }],
+          sites: [{ id: `s${i}`, name: "S", cores: [{ id: `c${i}`, name: "C" }] }],
+        })),
+      });
+    expect(share({ accounts: ["1"] }, { accounts: ["2"] })).not.toThrow();
+    expect(share({ accounts: ["1"] }, { accounts: ["1"] })).toThrow(/listed twice/);
+    expect(share({ accounts: ["1"] }, {})).toThrow(/more than one tenant/);
+    expect(share({}, { accounts: ["1"] })).toThrow(/more than one tenant/);
+  });
 });

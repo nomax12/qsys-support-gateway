@@ -1,20 +1,20 @@
 # Freshservice integration
 
-Freshservice is the first support tool the gateway connects to (ROADMAP G1.2). The first adopter is a university that runs Q-SYS across campus and uses Freshservice for its helpdesk. This page maps the [integration contract](SUPPORT_ROADMAP.md#integration-contract) onto Freshservice and lists what to confirm against a real instance.
+Freshservice is the first support tool the gateway connects to (ROADMAP G1.2). The first adopter is a university that runs Q-SYS across campus and uses Freshservice for its helpdesk. This page maps the [integration contract](SUPPORT_ROADMAP.md#integration-contract) onto Freshservice and lists what to confirm against a real instance. What it shares with the other helpdesks is in [`support-tools.md`](support-tools.md).
 
-**Built so far (G1.2):** reading a ticket and its latest messages, finding its Cores, and adding private notes. It follows the [public API docs](https://api.freshservice.com) and has only run against `npm run fake-freshservice`, not a real instance. The webhook, approvals and public replies come in later phases.
+**Built so far (G1.2):** reading a ticket and its latest messages, finding its Cores, and adding private notes. It follows the [public API docs](https://api.freshservice.com) and has only run against a stand-in, not a real instance. The webhook, approvals and public replies come in later phases.
 
 ## Setup
 
 1. In Freshservice, create a "Q-SYS Gateway" agent whose role can only view tickets and assets and add notes. Copy its API key.
 2. Copy `support.example.json` to `support.json` and set your instance. The file names the environment variable that holds the key, never the key itself.
-3. **If the instance has workspaces** (for example IT and HR), set `"workspaceIds": [2]` to the ones the gateway may see. Tickets anywhere else look like they don't exist. Without this, any agent allowed for the tenant can read every ticket the API key can.
+3. **If the instance has workspaces** (for example IT and HR), list the ones the gateway may see under `accounts` in `tenants.json`, as in `"accounts": ["2"]`. Tickets anywhere else are refused. Without this, any agent allowed for the client can read every ticket the API key can.
 4. In `tenants.json`, list each Core's asset **display ID** under `assets`.
 5. Start the gateway with `GATEWAY_SUPPORT_PATH=./support.json` and the key's variable set.
 
 ## Rehearse without Freshservice
 
-`npm run fake-freshservice` serves one ticket, `INC-101`, on `http://127.0.0.1:3190`. Add `"testUrl": "http://127.0.0.1:3190"` to the connection in `support.json` and set `FRESHSERVICE_API_KEY=fake-key` for both programs. With the mock Core and `npm run dev-edge` from [`edge-protocol.md`](edge-protocol.md#try-it-with-the-mock-core), an agent can go from the ticket to the Core and back to a note.
+Run `npm run fake-helpdesk` and follow [`support-tools.md`](support-tools.md#rehearse-without-a-helpdesk). Its ticket is `INC-101`.
 
 ## How the contract maps
 
@@ -58,4 +58,4 @@ University tickets can contain student information, so FERPA applies to anything
 - [x] The notes endpoint takes JSON. `private` defaults to true, and the gateway always sends it.
 - [ ] Workflow Automator: that a "Trigger webhook" action can send a custom header (for the shared secret) and a JSON body with the ticket ID. A community answer says to use `{{ticket.id_numeric}}`, because `{{ticket.id}}` gives `INC-123`.
 - [ ] The narrowest agent role that can read tickets, read assets and add private notes, and API rate limits for the plan the instance is on. The docs give 100 to 500 calls a minute by plan, with lower limits for ticket calls.
-- [ ] Whether the instance uses workspaces, and which IDs to put in `workspaceIds`. Two tenants can't yet share one instance.
+- [ ] Whether the instance uses workspaces, and which IDs to put in `accounts`.

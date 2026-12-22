@@ -21,6 +21,9 @@ export { EdgeLink, type EdgeLinkEvent, type EdgeLinkOptions } from "./edge/edgeL
 export { EdgeClient, EdgeToolError, type EdgeClientOptions } from "./edge/edgeClient.js";
 export * from "./edge/protocol.js";
 export { SupportToolError, type SupportConnector, type Ticket, type TicketMessage } from "./support/connector.js";
-export { FreshserviceConnector, type FreshserviceOptions } from "./support/freshservice.js";
-export { SupportDesk, loadConnectors, type SupportDeskOptions } from "./support/supportDesk.js";
+export { FreshserviceConnector } from "./support/freshservice.js";
+export { ServiceNowConnector, type ServiceNowOptions } from "./support/serviceNow.js";
+export { ZohoDeskConnector, type ZohoDeskOptions } from "./support/zohoDesk.js";
+export { loadConnectors } from "./support/providers.js";
+export { SupportDesk, type SupportDeskOptions } from "./support/supportDesk.js";
 export { GATEWAY_VERSION } from "./version.js";

@@ -17,7 +17,7 @@ The two MCP servers are built for one technician who owns the connection. This g
 
 ## Status
 
-Early (`0.0.1`). Done: sign-in (G0.1), the tenant map (G0.2), the action catalog (G0.3), the audit log (G0.4), the edge link (G0.6) and the Freshservice connector (G1.2). The gateway serves MCP to signed-in callers, resolves each ticket to its tenant's Cores, runs reads through the site's edge, and adds findings to the ticket as internal notes. So far it has only run against a mock Core and a fake Freshservice. See [`docs/freshservice.md`](docs/freshservice.md) for setup and a rehearsal.
+Early (`0.0.1`). Done: sign-in (G0.1), the tenant map (G0.2), the action catalog (G0.3), the audit log (G0.4), the edge link (G0.6) and the Freshservice, Zoho Desk and ServiceNow connectors (G1.2). The gateway serves MCP to signed-in callers, resolves each ticket to its tenant's Cores, runs reads through the site's edge, and adds findings to the ticket as internal notes. So far it has only run against a mock Core and stand-in helpdesks. See [`docs/support-tools.md`](docs/support-tools.md) for setup and a rehearsal.
 
 - [`docs/SUPPORT_ROADMAP.md`](docs/SUPPORT_ROADMAP.md) is the source design: architecture, integration contract, permission tiers, security and metrics.
 - [`ROADMAP.md`](ROADMAP.md) turns it into work items (G0–G4) and maps each one onto existing work in the other repos.
@@ -71,7 +71,7 @@ A caller sees only tools at or below its `maxTier` (set per caller in the creden
 |---|---|---|
 | `GATEWAY_CREDENTIALS_PATH` | required | The gateway never starts without sign-in. |
 | `GATEWAY_TENANTS_PATH` | required | Tenants, their helpdesk instances, sites and Cores. |
-| `GATEWAY_SUPPORT_PATH` | none | Helpdesk connections ([`support.example.json`](support.example.json)). API keys stay in environment variables. |
+| `GATEWAY_SUPPORT_PATH` | none | Helpdesk connections ([`support.example.json`](support.example.json)). Secrets stay in environment variables. See [`docs/support-tools.md`](docs/support-tools.md). |
 | `GATEWAY_AUDIT_LOG_PATH` | `./data/audit.jsonl` | JSONL, owner-only, rotated at 10 MiB (5 files kept). |
 | `GATEWAY_HOST` / `GATEWAY_PORT` | `127.0.0.1` / `3180` | |
 | `GATEWAY_ALLOWED_HOSTS` | loopback names | Required off loopback. Entries without a port match any port. |
