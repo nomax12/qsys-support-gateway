@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/main.js",
+    "dev-edge": "node dist/cli/devEdge.js",
     "new-credential": "node dist/cli/newCredential.js",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -27,11 +28,13 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "ws": "^8.23.4",
     "zod": "^3.25.76"
   },
   "bin": {

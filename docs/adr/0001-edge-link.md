@@ -1,7 +1,7 @@
 # ADR 0001: Edge link between client sites and the gateway
 
-- **Status:** Proposed
-- **Date:** 2026-12-18
+- **Status:** Accepted (built in G0.6)
+- **Date:** proposed 2026-12-18, accepted 2026-12-22
 - **Roadmap item:** G0.6
 - **Related:** Q-SYS-MCP 5.16 (edge mode), av-network-mcp N3.1 (on-site container), Q-SYS-Plugins "Planned: support gateway connector plugin"
 
@@ -40,9 +40,9 @@ Something on site therefore makes an outbound connection to the gateway and carr
 
 **Flexibility:** the box wins clearly. One box covers every Core at a site and the network, and it is where drift detection and health history (Q-SYS-MCP 5.7, 5.8) run.
 
-## Edge protocol (draft)
+## Edge protocol
 
-The details are settled in the G0.1 and Q-SYS-MCP 5.16 PRs; this fixes the shape.
+[`docs/edge-protocol.md`](../edge-protocol.md) has the details as built. This is the shape.
 
 - **Transport:** one outbound WebSocket over TLS (`wss://`) from the edge to the gateway on port 443, which most client firewalls already allow.
 - **Edge → gateway authentication:**
@@ -51,8 +51,8 @@ The details are settled in the G0.1 and Q-SYS-MCP 5.16 PRs; this fixes the shape
   - The gateway maps the credential to **one** site in the tenant map; a site can never claim another site's ID.
 - **Gateway → edge authentication:** the box pins the gateway's CA. For the plugin, see [To verify](#to-verify).
 - **Messages (JSON, one per frame):**
-  - `hello` (edge → gateway): site ID, edge kind (`box` or `plugin`), version, the Cores it serves, the actions it supports.
-  - `request` (gateway → edge): request ID, action name from the gateway's catalog, Core ID, arguments, expiry time.
+  - `hello` (edge → gateway): site ID, version, the Cores it serves, the tools it will run. The edge kind comes from its credential.
+  - `request` (gateway → edge): request ID, Q-SYS-MCP tool name, Core ID, arguments, expiry time. The tool name is sent rather than the catalog action, so the action-to-tool mapping lives only in the gateway and the site can check it against its own toolset.
   - `response` (edge → gateway): request ID, result, and for writes the **previous value**, so the gateway can audit and reverse.
   - `event` (edge → gateway): heartbeat, Core fault and recovery, Core offline.
 - **Replay and staleness:** request IDs are single-use and expired requests are refused by the edge.

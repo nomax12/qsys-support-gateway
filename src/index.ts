@@ -11,9 +11,13 @@ export {
   EdgeNotConnectedError,
   noTicketProvider,
   notConnectedExecutor,
+  type CoreLinkStatus,
   type EdgeExecutor,
   type EdgeRequest,
   type InvokeResult,
   type TicketContextProvider,
 } from "./actions/actionGateway.js";
+export { EdgeLink, type EdgeLinkEvent, type EdgeLinkOptions } from "./edge/edgeLink.js";
+export { EdgeClient, EdgeToolError, type EdgeClientOptions } from "./edge/edgeClient.js";
+export * from "./edge/protocol.js";
 export { GATEWAY_VERSION } from "./version.js";

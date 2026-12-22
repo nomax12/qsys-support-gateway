@@ -4,8 +4,9 @@ import { loadConfig, ConfigError } from "./config.js";
 import { CredentialStore } from "./security/credentials.js";
 import { TenantMap } from "./tenancy/tenantMap.js";
 import { AuditLog } from "./audit/auditLog.js";
-import { ActionGateway, noTicketProvider, notConnectedExecutor } from "./actions/actionGateway.js";
+import { ActionGateway, noTicketProvider } from "./actions/actionGateway.js";
 import { ActionCatalog, DEFAULT_ACTIONS } from "./actions/catalog.js";
+import { EdgeLink } from "./edge/edgeLink.js";
 import { createGatewayServer, GATEWAY_NAME } from "./server.js";
 import { GATEWAY_VERSION } from "./version.js";
 
@@ -30,6 +31,17 @@ function main(): void {
     fail(err instanceof ConfigError || err instanceof Error ? err.message : String(err));
   }
 
+  const edgeLink = new EdgeLink({
+    onEvent: (event) => {
+      console.error(`[${GATEWAY_NAME}] ${event.event}: ${JSON.stringify(event)}`);
+      try {
+        audit.append({ type: "system", timestamp: new Date().toISOString(), ...event });
+      } catch (err) {
+        console.error(`[${GATEWAY_NAME}] could not audit ${event.event}: ${(err as Error).message}`);
+      }
+    },
+  });
+
   let server;
   try {
     server = createGatewayServer({
@@ -41,12 +53,13 @@ function main(): void {
         key: readFileSync(config.tls.keyPath),
         ca: config.tls.clientCaPath ? readFileSync(config.tls.clientCaPath) : undefined,
       },
-      // The Freshservice connector (G1.2) and edge link (G0.6) replace these two placeholders.
+      edgeLink,
+      // The Freshservice connector (G1.2) replaces the ticket placeholder.
       actions: new ActionGateway({
         catalog: new ActionCatalog(DEFAULT_ACTIONS),
         tenants,
         tickets: noTicketProvider,
-        executor: notConnectedExecutor,
+        executor: edgeLink,
         audit: (record) => audit.append(record),
       }),
       onAuthEvent: (event) => {
@@ -67,6 +80,7 @@ function main(): void {
 
   const stop = () => {
     audit.append({ type: "system", timestamp: new Date().toISOString(), event: "gateway_stopped", version: GATEWAY_VERSION });
+    edgeLink.close();
     server.close(() => process.exit(0));
   };
   process.on("SIGINT", stop);

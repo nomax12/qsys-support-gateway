@@ -193,6 +193,13 @@ export class CredentialStore {
    * site must equal the claimed site, so one site can never act as another.
    */
   authenticateEdge(input: EdgeAuthInput): AuthResult<EdgeCredential> {
+    const edge = this.identifyEdge(input);
+    if (edge.ok && edge.principal.siteId !== input.claimedSiteId) return { ok: false, reason: "site_mismatch" };
+    return edge;
+  }
+
+  /** Find whose edge credential this is. The caller must still check the site the edge claims. */
+  identifyEdge(input: Omit<EdgeAuthInput, "claimedSiteId">): AuthResult<EdgeCredential> {
     let edge: EdgeCredential | undefined;
 
     if (input.authorization !== undefined) {
@@ -206,9 +213,7 @@ export class CredentialStore {
       return { ok: false, reason: "missing_credentials" };
     }
 
-    if (!edge) return { ok: false, reason: "unknown_credentials" };
-    if (edge.siteId !== input.claimedSiteId) return { ok: false, reason: "site_mismatch" };
-    return { ok: true, principal: edge };
+    return edge ? { ok: true, principal: edge } : { ok: false, reason: "unknown_credentials" };
   }
 }
 

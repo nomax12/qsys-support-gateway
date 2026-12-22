@@ -1,6 +1,7 @@
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import type { GatewayAuditEntry } from "../contract.js";
+import type { EdgeLinkEvent } from "../edge/edgeLink.js";
 import type { AuthEvent } from "../server.js";
 
 /**
@@ -14,7 +15,8 @@ import type { AuthEvent } from "../server.js";
 export type AuditRecord =
   | ({ type: "auth" } & AuthEvent)
   | ({ type: "action" } & GatewayAuditEntry)
-  | { type: "system"; timestamp: string; event: "gateway_started" | "gateway_stopped"; version: string };
+  | { type: "system"; timestamp: string; event: "gateway_started" | "gateway_stopped"; version: string }
+  | ({ type: "system"; timestamp: string } & EdgeLinkEvent);
 
 export interface AuditLogOptions {
   path: string;
