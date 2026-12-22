@@ -293,6 +293,10 @@ describe("text", () => {
   it("removes addresses and secrets but keeps ordinary readings", () => {
     expect(scrub("fe80::1, 2001:db8:0:0:0:0:0:1, 00:04:13:AA:BB:01, 0004.13aa.bb01, 10.0.0.1:1710")).not.toMatch(/fe80|2001|13|10\./);
     expect(scrub("Bearer abcdefghijkl api key = abc123")).toBe("Bearer [removed] api key = [removed]");
+    expect(scrub('{"password": "two words\\" more", "client_secret":"x1", "pin": 1234, "gain": -6}')).toBe(
+      '{"password": "[removed]", "client_secret":"[removed]", "pin": "[removed]", "gain": -6}',
+    );
+    expect(scrub("rtsp://admin:hunter2@cam.example/live and https://example.com/a@b")).toBe("rtsp://[removed]@cam.example/live and https://example.com/a@b");
     const fine = "At 10:30:00 gain was -6.5 dB on Q-SYS 9.10.1; Chapel::Mic 1 is missing";
     expect(scrub(fine)).toBe(fine);
   });
