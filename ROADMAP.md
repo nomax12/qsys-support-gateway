@@ -84,8 +84,10 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
 - [ ] **G1.2 Support-tool connector interface**
   - One interface: fetch ticket, history and attachments; post an internal note; draft a reply; hold an action for approval.
   - First implementation: **Freshservice** (first adopter). See [`docs/freshservice.md`](docs/freshservice.md). A generic webhook connector follows.
+  - **Done:** `src/support/`: the `SupportConnector` interface, the Freshservice connector, and `SupportDesk`, which checks that the caller serves the ticket's tenant before it reads or writes anything. Tools: `gateway_ticket_read` and `gateway_ticket_note`. Attachments are listed by name only.
+  - **Left:** a check against a real Freshservice instance, reading attachments, draft replies (G2), holding actions for approval (G3.2) and the generic connector.
 - [ ] **G1.3 Findings as internal notes**
-  - Plain-language findings with the evidence behind them. Never include tokens, passwords or network addresses. QM read results contain the Core's `host`, so strip it here.
+  - Plain-language findings with the evidence behind them. Never include tokens, passwords or network addresses. QM read results contain the Core's `host`. `src/support/scrub.ts` already strips addresses and secrets from every note; the structured findings format is still to do.
 - [ ] **G1.4 Prompt-injection tests**
   - Tests showing ticket text, attachments and forwarded email cannot change a tier, an allowlist or the resolved Core.
 

@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/main.js",
+    "fake-freshservice": "node dist/cli/fakeFreshservice.js",
     "dev-edge": "node dist/cli/devEdge.js",
     "new-credential": "node dist/cli/newCredential.js",
     "test": "vitest run",

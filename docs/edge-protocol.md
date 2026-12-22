@@ -110,4 +110,4 @@ npm run build
 DEV_EDGE_SITE_ID=example-main-campus DEV_EDGE_CORES=chapel-core DEV_EDGE_TOKEN=<token> npm run dev-edge
 ```
 
-`dev-edge` offers Tier 1 reads only and is for development. Agents still need a ticket to reach the Core, so the full path through `npm start` works once the Freshservice connector (G1.2) is in.
+`dev-edge` offers Tier 1 reads only and is for development. Agents need a ticket to reach the Core: [`freshservice.md`](freshservice.md#rehearse-without-freshservice) shows how to use a fake one.

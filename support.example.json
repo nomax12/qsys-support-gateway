@@ -1,0 +1,9 @@
+{
+  "connections": [
+    {
+      "system": "freshservice",
+      "instance": "example.freshservice.com",
+      "apiKeyEnv": "FRESHSERVICE_API_KEY"
+    }
+  ]
+}
