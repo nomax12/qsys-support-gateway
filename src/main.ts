@@ -7,7 +7,8 @@ import { AuditLog } from "./audit/auditLog.js";
 import { ActionGateway, noTicketProvider } from "./actions/actionGateway.js";
 import { ActionCatalog, DEFAULT_ACTIONS } from "./actions/catalog.js";
 import { EdgeLink } from "./edge/edgeLink.js";
-import { loadConnectors, SupportDesk } from "./support/supportDesk.js";
+import { loadConnectors } from "./support/providers.js";
+import { SupportDesk } from "./support/supportDesk.js";
 import { createGatewayServer, GATEWAY_NAME } from "./server.js";
 import { GATEWAY_VERSION } from "./version.js";
 

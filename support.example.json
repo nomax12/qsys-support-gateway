@@ -4,6 +4,20 @@
       "system": "freshservice",
       "instance": "example.freshservice.com",
       "apiKeyEnv": "FRESHSERVICE_API_KEY"
+    },
+    {
+      "system": "zohodesk",
+      "instance": "desk.zoho.com/2389290",
+      "clientId": "1000.EXAMPLE",
+      "clientSecretEnv": "ZOHO_CLIENT_SECRET",
+      "refreshTokenEnv": "ZOHO_REFRESH_TOKEN",
+      "assetField": "cf_core_asset"
+    },
+    {
+      "system": "servicenow",
+      "instance": "example.service-now.com",
+      "clientId": "example-client-id",
+      "clientSecretEnv": "SERVICENOW_CLIENT_SECRET"
     }
   ]
 }
