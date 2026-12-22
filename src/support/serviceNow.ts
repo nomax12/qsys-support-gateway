@@ -82,8 +82,13 @@ export class ServiceNowConnector implements SupportConnector {
       sysparm_limit: "2",
     });
     const rows = (await this.http.get(`/${this.table}?${query}`, TicketsResponse))?.result ?? [];
-    const t = rows.find((row) => row.number.value === ticketId && row.sys_id.value);
+    const hits = rows.filter((row) => row.number.value === ticketId);
+    // ServiceNow doesn't force numbers to be unique, and picking one could pick another client's.
+    if (hits.length > 1) throw new SupportToolError(`ServiceNow has more than one ticket numbered ${ticketId}`);
+    const t = hits[0];
     if (!t) return undefined;
+    // This goes into queries and paths, where `^` or `/` would change their meaning.
+    if (!/^\w{1,32}$/.test(t.sys_id.value)) throw new SupportToolError("ServiceNow's answer has an unexpected record ID");
     return {
       context: {
         system: this.system,

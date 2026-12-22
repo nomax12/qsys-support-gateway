@@ -287,6 +287,17 @@ describe("what differs", () => {
     expect(await connector.getTicket("INC0099999")).toBeUndefined();
     await expect(connector.getHistory(ticket)).rejects.toThrow(/another ticket's messages/);
   });
+
+  it("ServiceNow: refuses a number two records share, and a record ID that could change a query", async () => {
+    const { fake, connector, id } = await open(new FakeServiceNow(SECRET).add({ number: SYSTEMS[2].ref(77) }), 2);
+    fake.duplicates = true;
+    await expect(connector.getTicket(id)).rejects.toThrow(/more than one ticket numbered INC0000077/);
+    fake.duplicates = false;
+    for (const bad of ["a^ORnumber=INC1", "../sys_user/1", ""]) {
+      fake.badSysId = bad;
+      await expect(connector.getTicket(id)).rejects.toThrow(/unexpected record ID/);
+    }
+  });
 });
 
 describe("text", () => {

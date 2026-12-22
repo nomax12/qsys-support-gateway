@@ -231,6 +231,10 @@ export class FakeServiceNow extends FakeOAuthHelpdesk {
   dropNotes = false;
   /** Pretend a query field doesn't exist. ServiceNow then ignores the condition. */
   ignoreQueries = false;
+  /** Pretend two records have the same number. */
+  duplicates = false;
+  /** Give every record this ID. */
+  badSysId?: string;
   constructor(clientSecret: string) {
     super();
     this.grant = { grant_type: "client_credentials", client_id: "client", client_secret: clientSecret };
@@ -242,10 +246,11 @@ export class FakeServiceNow extends FakeOAuthHelpdesk {
     const condition = (name: string) => new RegExp(`(?:^|\\^)${name}=([^^]*)`).exec(query)?.[1];
     const limit = Number(url.searchParams.get("sysparm_limit") ?? 10000);
     if (method === "GET" && url.pathname === "/api/now/table/incident") {
-      const rows = all.filter((t) => this.ignoreQueries || t.number === condition("number")).slice(0, limit);
+      const found = all.filter((t) => this.ignoreQueries || t.number === condition("number"));
+      const rows = (this.duplicates ? [...found, ...found] : found).slice(0, limit);
       const f = (value?: string, display_value = value) => ({ value: value ?? "", display_value: display_value ?? "" });
       const row = (t: FakeTicket) => ({
-        sys_id: f(sysId(t)),
+        sys_id: f(this.badSysId ?? sysId(t)),
         number: f(t.number),
         short_description: f(t.subject),
         description: f(t.description),

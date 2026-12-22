@@ -5,7 +5,7 @@ Shared setup, several clients on one helpdesk, and rehearsals are in [`support-t
 ## Connect
 
 1. Create a "Q-SYS Gateway" agent in Zoho Desk that can only see the departments it needs. The gateway acts as whoever creates the token.
-2. Signed in as that agent, create a **Self Client** in the [Zoho API console](https://api-console.zoho.com) and generate a code with these scopes: `Desk.tickets.READ,Desk.tickets.UPDATE,Desk.search.READ`. If reading a ticket is refused, its contact may also need `Desk.contacts.READ`.
+2. Signed in as that agent, create a **Self Client** in the [Zoho API console](https://api-console.zoho.com) and generate a code with these scopes: `Desk.tickets.READ,Desk.tickets.UPDATE,Desk.search.READ`. Add `Desk.contacts.READ` if you use `accounts` to separate clients: the account comes from the ticket's contact, and a ticket without one is refused.
 3. Exchange the code for a refresh token. Do this on the machine that runs the gateway, and keep the token out of tickets and chat.
 4. Fill in the connection:
 
