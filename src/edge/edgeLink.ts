@@ -103,17 +103,18 @@ export class EdgeLink implements EdgeExecutor {
         reject(new Error(`the edge at site "${request.siteId}" did not answer within ${this.requestTimeoutMs / 1000} s`));
       }, this.requestTimeoutMs);
       connection.pending.set(request.requestId, { resolve, reject, timer });
-      connection.ws.send(JSON.stringify(frame));
+      connection.ws.send(JSON.stringify(frame), (err) => {
+        if (!err || !connection.pending.delete(request.requestId)) return;
+        clearTimeout(timer);
+        reject(new Error(`could not send to the edge at site "${request.siteId}": ${err.message}`));
+      });
     });
   }
 
   /** Drop every edge, for shutdown. Edges reconnect on their own. */
   close(): void {
-    for (const ws of this.wss.clients) {
-      ws.close(1001, "gateway stopping");
-      // Don't let an edge that never answers the close hold the process open.
-      setTimeout(() => ws.terminate(), 1000).unref();
-    }
+    for (const connection of [...this.connections.values()]) this.drop(connection, "gateway stopping");
+    for (const ws of this.wss.clients) hangUp(ws, 1001, "gateway stopping");
   }
 
   /** The connection for a Core. A box is preferred over a connector plugin at the same site. */
@@ -125,14 +126,12 @@ export class EdgeLink implements EdgeExecutor {
 
   private open(ws: WebSocket, edge: EdgeCredential): void {
     let connection: Connection | undefined;
-    let timer = setTimeout(() => ws.close(CloseCode.helloTimeout, "no hello"), this.helloTimeoutMs);
+    let timer = setTimeout(() => hangUp(ws, CloseCode.helloTimeout, "no hello"), this.helloTimeoutMs);
     const alive = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        // The peer is probably gone, so it won't answer a close handshake.
         if (connection) this.drop(connection, "heartbeat timeout");
-        ws.close(CloseCode.heartbeatTimeout, "no heartbeat");
-        setTimeout(() => ws.terminate(), 1000).unref();
+        hangUp(ws, CloseCode.heartbeatTimeout, "no heartbeat");
       }, this.heartbeatSeconds * 3000);
     };
 
@@ -148,23 +147,23 @@ export class EdgeLink implements EdgeExecutor {
         if (!this.receive(connection, message)) {
           // Stop sending it work now, not when the close handshake ends.
           this.drop(connection, "invalid message");
-          return ws.close(CloseCode.badMessage, "invalid message");
+          return hangUp(ws, CloseCode.badMessage, "invalid message");
         }
         return alive();
       }
 
       const hello = HelloSchema.safeParse(message);
-      if (!hello.success) return ws.close(CloseCode.badMessage, "expected hello");
+      if (!hello.success) return hangUp(ws, CloseCode.badMessage, "expected hello");
       if (hello.data.protocol !== EDGE_PROTOCOL_VERSION) {
-        return ws.close(CloseCode.unsupportedProtocol, `gateway speaks protocol ${EDGE_PROTOCOL_VERSION}`);
+        return hangUp(ws, CloseCode.unsupportedProtocol, `gateway speaks protocol ${EDGE_PROTOCOL_VERSION}`);
       }
-      if (hello.data.siteId !== edge.siteId) return ws.close(CloseCode.siteMismatch, "credential belongs to another site");
+      if (hello.data.siteId !== edge.siteId) return hangUp(ws, CloseCode.siteMismatch, "credential belongs to another site");
 
       // After a network drop the old socket can look open for a while, so the newest one wins.
       const previous = this.connections.get(edge.id);
       if (previous) {
         this.drop(previous, "replaced");
-        previous.ws.close(CloseCode.replaced, "replaced by a newer connection");
+        hangUp(previous.ws, CloseCode.replaced, "replaced by a newer connection");
       }
       connection = { edge, hello: hello.data, ws, pending: new Map(), coreStates: new Map() };
       this.connections.set(edge.id, connection);
@@ -213,6 +212,12 @@ export class EdgeLink implements EdgeExecutor {
     connection.pending.clear();
     this.options.onEvent?.({ event: "edge_disconnected", edgeId: connection.edge.id, siteId: connection.edge.siteId, detail });
   }
+}
+
+/** Close a socket, and cut it off if the peer doesn't answer: a silent or hostile one never will. */
+function hangUp(ws: WebSocket, code: number, reason: string): void {
+  ws.close(code, reason);
+  setTimeout(() => ws.terminate(), 1000).unref();
 }
 
 function parse(data: RawData): unknown {

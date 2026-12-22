@@ -164,6 +164,40 @@ describe("edge link", () => {
     expect(link.status("acme-hq", "core-1").edge).toBe("not_connected");
   });
 
+  it("cuts off a peer that ignores the close, and settles waiting requests at shutdown", async () => {
+    const { link, port, events } = await gateway();
+    // A paused socket never reads, so it never answers the close frame.
+    const ignoresClose = async (first: unknown) => {
+      const s = raw(port);
+      await s.opened;
+      s.send(first);
+      s.ws.pause();
+      return s;
+    };
+    const sockets = (link as unknown as { wss: { clients: Set<unknown> } }).wss.clients;
+    await ignoresClose({ ...hello, siteId: "other-site" });
+    await expect.poll(() => sockets.size).toBe(1);
+    await expect.poll(() => sockets.size, { timeout: 3000 }).toBe(0);
+
+    await ignoresClose(hello);
+    await connected(link);
+    const waiting = link.execute(request());
+    link.close();
+    expect(link.status("acme-hq", "core-1")).toEqual({ edge: "not_connected" });
+    await expect(waiting).rejects.toThrow(/dropped before it answered/);
+    expect(events.at(-1)).toMatchObject({ event: "edge_disconnected", detail: "gateway stopping" });
+    await expect.poll(() => sockets.size, { timeout: 3000 }).toBe(0);
+  });
+
+  it("fails a request at once when it can't be sent", async () => {
+    const { link, port } = await gateway();
+    edge(port);
+    await connected(link);
+    // The socket has started closing, but the gateway hasn't seen it end yet.
+    for (const ws of (link as unknown as { wss: { clients: Set<WebSocket> } }).wss.clients) ws.close();
+    await expect(link.execute(request())).rejects.toThrow(/could not send/);
+  });
+
   it("drops an edge that stops sending heartbeats", async () => {
     const { link, port, events } = await gateway({ heartbeatSeconds: 0.05 });
     const s = raw(port);

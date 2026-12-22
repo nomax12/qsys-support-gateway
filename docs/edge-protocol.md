@@ -20,7 +20,16 @@ A bad credential gets HTTP `401`, and a disallowed `Host` or `Origin` gets `403`
   "cores": ["chapel-core"], "tools": ["qsys_status", "qsys_get_system_health"] }
 ```
 
-`cores` uses the Core IDs from the gateway's tenant map. `tools` lists the Q-SYS-MCP tools this site is willing to run. The gateway answers:
+`cores` uses the Core IDs from the gateway's tenant map. `tools` lists the Q-SYS-MCP tools this site is willing to run.
+
+| Field | Limit |
+|---|---|
+| `cores` | 1 to 200 IDs. An empty list is refused. |
+| `tools` | Up to 200 names |
+| Every ID and tool name | 1 to 128 characters |
+| `version` | Up to 64 characters |
+
+A message outside these limits closes the socket with `4400`. The gateway answers a good `hello` with:
 
 ```json
 { "type": "welcome", "protocol": 1, "gatewayTime": "2026-12-22T13:00:00.000Z", "heartbeatSeconds": 30 }
@@ -55,7 +64,7 @@ Error codes are `expired`, `refused`, `core_offline` and `failed`. Messages are 
 ```
 
 - Send a heartbeat every `heartbeatSeconds`. The gateway drops an edge after three intervals without any message.
-- Send `core_state` (`online`, `fault` or `offline`) after connecting and whenever it changes. Agents see it in `gateway_ticket_scope`.
+- Send `core_state` (`online`, `fault` or `offline`) after connecting and whenever it changes. Agents see it in `gateway_ticket_scope`. Only name Cores listed in `hello.cores`; any other closes the socket with `4400`.
 
 ## Reconnecting
 
