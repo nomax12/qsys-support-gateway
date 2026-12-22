@@ -13,10 +13,16 @@ export interface TicketContextProvider {
   getTicketContext(callerId: string, ticketId: string): Promise<TicketContext | undefined>;
 }
 
-/** Runs a Q-SYS-MCP tool at a site. The edge link (G0.6 / Q-SYS-MCP 5.16) implements this. */
+/** Runs a Q-SYS-MCP tool at a site. `EdgeLink` implements this over the site's WebSocket. */
 export interface EdgeExecutor {
   execute(request: EdgeRequest): Promise<unknown>;
+  /** Whether a Core can be reached right now, and what its edge last said about it. */
+  status?(siteId: string, coreId: string): CoreLinkStatus;
 }
+
+export type CoreLinkStatus =
+  | { edge: "not_connected" }
+  | { edge: "connected"; core: "online" | "fault" | "offline" | "unknown" };
 
 export interface EdgeRequest {
   requestId: string;
@@ -30,7 +36,7 @@ export class EdgeNotConnectedError extends Error {
   override name = "EdgeNotConnectedError";
 }
 
-/** Used until the edge link exists: every Tier 1 read fails with a clear reason. */
+/** For a gateway without an edge link: every Tier 1 read fails with a clear reason. */
 export const notConnectedExecutor: EdgeExecutor = {
   async execute(request) {
     throw new EdgeNotConnectedError(`no edge is connected for site "${request.siteId}"`);
@@ -94,6 +100,10 @@ export class ActionGateway {
     const ticket = await this.options.tickets.getTicketContext(callerId, ticketId);
     if (!ticket) return { ok: false, reason: "unknown_ticket" };
     return this.options.tenants.resolveTicketScope(callerId, ticket);
+  }
+
+  linkStatus(core: CoreInScope): CoreLinkStatus | undefined {
+    return this.options.executor.status?.(core.siteId, core.coreId);
   }
 
   async invoke(callerId: string, callerMaxTier: ActionTier, actionName: string, request: InvokeRequest): Promise<InvokeResult> {

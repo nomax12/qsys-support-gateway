@@ -62,13 +62,15 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
   - **Done:** `src/audit/auditLog.ts`. Synchronous JSONL (`GATEWAY_AUDIT_LOG_PATH`), owner-only file mode, size rotation, secret-looking fields redacted. Records sign-ins (`auth`), gateway start and stop (`system`), and the `action` shape for G1/G3. Copying entries to the ticket comes with the Freshservice connector (G1.2).
 - [ ] **G0.5 Read-only and kill switches**
   - A global read-only switch, one per site, and a way to disable one site, one client or the whole gateway within minutes (the incident plan).
-- [ ] **G0.6 Edge link (decide, then build)**
-  - **Proposed decision:** [`docs/adr/0001-edge-link.md`](docs/adr/0001-edge-link.md). The edge box is primary, the connector plugin is a fallback, and both use one edge protocol.
+- [x] **G0.6 Edge link (decide, then build)**
+  - **Decision:** [`docs/adr/0001-edge-link.md`](docs/adr/0001-edge-link.md). The edge box is primary, the connector plugin is a fallback, and both use one edge protocol.
   - Write `docs/adr/0001-edge-link.md` comparing:
     - **A. QM edge mode:** a QM instance on site (for example the NETGEAR GB406 from QM Phase 4) dials out to the gateway over WebSocket.
     - **B. QP connector plugin:** a Q-SYS plugin on the Core opens the WebSocket itself, for sites with no on-site host.
   - Either way: outbound only, a per-site secret, scheduled rotation, reconnects.
   - For development, allow a direct connection to the QM mock Core.
+  - **Done (gateway end):** `src/edge/edgeLink.ts` serves the WebSocket on `/edge/link`, and [`docs/edge-protocol.md`](docs/edge-protocol.md) specifies it. `src/edge/edgeClient.ts` is the reference site end, and `npm run dev-edge` uses it to reach the QM mock Core.
+  - **Left:** the production site end (QM 5.16). Changing credentials still needs a gateway restart; G0.5 should remove that.
 - [ ] **G0.7 Emulated Core test target**
   - CI runs the gateway against the QM mock Core. Uses QM 5.11 fault scenarios once they land; Q-SYS Designer emulation for manual checks.
 
@@ -83,7 +85,7 @@ Support tool ──webhook──▶ Agent ──MCP (token)──▶ Gateway ─
   - One interface: fetch ticket, history and attachments; post an internal note; draft a reply; hold an action for approval.
   - First implementation: **Freshservice** (first adopter). See [`docs/freshservice.md`](docs/freshservice.md). A generic webhook connector follows.
 - [ ] **G1.3 Findings as internal notes**
-  - Plain-language findings with the evidence behind them. Never include tokens, passwords or network addresses.
+  - Plain-language findings with the evidence behind them. Never include tokens, passwords or network addresses. QM read results contain the Core's `host`, so strip it here.
 - [ ] **G1.4 Prompt-injection tests**
   - Tests showing ticket text, attachments and forwarded email cannot change a tier, an allowlist or the resolved Core.
 

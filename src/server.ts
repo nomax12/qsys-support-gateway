@@ -1,11 +1,14 @@
 import http from "node:http";
 import https from "node:https";
+import type { Duplex } from "node:stream";
 import { TLSSocket } from "node:tls";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import { ActionGateway, type InvokeResult } from "./actions/actionGateway.js";
 import { ActionCatalog } from "./actions/catalog.js";
+import type { EdgeLink } from "./edge/edgeLink.js";
+import { EDGE_LINK_PATH } from "./edge/protocol.js";
 import { CredentialStore, type AuthFailure, type Caller, type PeerCertificate } from "./security/credentials.js";
 import { checkHostAndOrigin } from "./security/hostCheck.js";
 import { GATEWAY_VERSION } from "./version.js";
@@ -16,7 +19,7 @@ const MAX_EDGE_BODY_BYTES = 4096;
 /** One sign-in outcome. Never carries a token. G0.4 writes these to the audit log. */
 export interface AuthEvent {
   timestamp: string;
-  endpoint: "/mcp" | "/edge/hello";
+  endpoint: "/mcp" | "/edge/hello" | typeof EDGE_LINK_PATH;
   ok: boolean;
   principalId?: string;
   siteId?: string;
@@ -33,6 +36,8 @@ export interface GatewayServerOptions {
   onAuthEvent?: (event: AuthEvent) => void;
   /** Catalog actions offered as MCP tools. Without it, only `gateway_whoami` is offered. */
   actions?: ActionGateway;
+  /** Accepts site edges on `/edge/link`. Without it, that path is not found. */
+  edgeLink?: EdgeLink;
 }
 
 /**
@@ -42,7 +47,8 @@ export interface GatewayServerOptions {
  * - `POST /mcp`: MCP Streamable HTTP for callers, bearer token required. Stateless: each request
  *   is authenticated on its own and gets a fresh MCP server bound to that caller.
  * - `POST /edge/hello`: edge sign-in preflight, `{ "siteId": "…" }`. Plugins use a bearer token,
- *   boxes a client certificate. The edge WebSocket (Q-SYS-MCP 5.16) reuses this check.
+ *   boxes a client certificate.
+ * - `GET /edge/link`: the edge WebSocket, signed in the same way before the upgrade.
  */
 export function createGatewayServer(options: GatewayServerOptions): http.Server {
   if (options.store.hasBoxEdges && !options.tls?.ca) {
@@ -122,8 +128,9 @@ export function createGatewayServer(options: GatewayServerOptions): http.Server 
     });
   };
 
+  let server: http.Server;
   if (options.tls) {
-    return https.createServer(
+    server = https.createServer(
       {
         cert: options.tls.cert,
         key: options.tls.key,
@@ -136,8 +143,45 @@ export function createGatewayServer(options: GatewayServerOptions): http.Server 
       },
       wrapped,
     );
+  } else {
+    server = http.createServer(wrapped);
   }
-  return http.createServer(wrapped);
+
+  const edgeLink = options.edgeLink;
+  if (edgeLink) {
+    const upgrade = (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
+      const endpoint = EDGE_LINK_PATH;
+      const remoteAddress = req.socket.remoteAddress;
+      if (req.url?.split("?")[0] !== endpoint) return refuseUpgrade(socket, "404 Not Found");
+
+      const hostCheck = checkHostAndOrigin(req.headers, options.allowedHosts, options.allowedOrigins);
+      if (!hostCheck.ok) {
+        emit({ endpoint, ok: false, reason: hostCheck.reason, remoteAddress });
+        return refuseUpgrade(socket, "403 Forbidden");
+      }
+      const auth = options.store.identifyEdge({ authorization: req.headers.authorization, peerCertificate: peerCertificateOf(req) });
+      if (!auth.ok) {
+        emit({ endpoint, ok: false, reason: auth.reason, remoteAddress });
+        return refuseUpgrade(socket, "401 Unauthorized");
+      }
+      emit({ endpoint, ok: true, principalId: auth.principal.id, siteId: auth.principal.siteId, remoteAddress });
+      edgeLink.accept(req, socket, head, auth.principal);
+    };
+    server.on("upgrade", (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
+      socket.on("error", () => socket.destroy());
+      try {
+        upgrade(req, socket, head);
+      } catch {
+        // For example the audit log can't be written. Refuse the edge rather than stop the gateway.
+        refuseUpgrade(socket, "500 Internal Server Error");
+      }
+    });
+  }
+  return server;
+}
+
+function refuseUpgrade(socket: Duplex, status: string): void {
+  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
 
 function buildMcpServer(caller: Caller, actions?: ActionGateway): McpServer {
@@ -159,12 +203,14 @@ function buildMcpServer(caller: Caller, actions?: ActionGateway): McpServer {
     "gateway_ticket_scope",
     {
       title: "Cores for a ticket",
-      description: "List the Cores this ticket may reach, and why (linked asset, department, or whole tenant). Call this first. Tier 1 (read).",
+      description: "List the Cores this ticket may reach, and why (linked asset, department, or whole tenant). `link` says whether each site is connected and the state its edge last reported. Call this first. Tier 1 (read).",
       inputSchema: { ticketId },
     },
     async ({ ticketId: id }) => {
       const scope = await actions.ticketScope(caller.id, id);
-      return scope.ok ? text(scope.value) : text({ status: "rejected", reason: scope.reason }, true);
+      return scope.ok
+        ? text({ ...scope.value, cores: scope.value.cores.map((c) => ({ ...c, link: actions.linkStatus(c) })) })
+        : text({ status: "rejected", reason: scope.reason }, true);
     },
   );
 
